@@ -14,16 +14,15 @@ This repository contains the technical infrastructure for the Thryvv wellness pl
 ## Directory Structure
 
 ```text
-thryvv-dashboard/
-├── backend/                # Django Project (Controller & Model)
-│   ├── core/               # Project Settings
-│   ├── analytics/          # App for wellness metrics
-│   └── manage.py
-├── frontend/               # React App (View)
-│   ├── src/
-│   │   ├── components/     # UI Components (Login, Charts)
-│   │   └── services/       # API Connectors
-│   └── package.json
+backend/                # Django Project (Controller & Model)
+│ ├── core/               # Project Settings
+│ ├── analytics/          # App for wellness metrics
+│ └── manage.py
+frontend/               # React App (View)
+│ ├── src/
+│ │   ├── components/     # UI Components (Login, Charts)
+│ │   └── services/       # API Connectors
+│ └── package.json
 └── README.md
 ```
 
