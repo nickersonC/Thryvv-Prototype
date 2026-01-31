@@ -49,10 +49,12 @@ ALTER USER thryvv_admin CREATEDB;
 
 ### Phase 2: Backend Setup (Django)
 
-#### Create directory & environment
+#### Create environment
+
+From the repository root, go to the backend folder and create a virtual environment:
 
 ```bash
-mkdir backend && cd backend
+cd backend
 python -m venv venv
 
 # Activate Environment:
@@ -64,26 +66,8 @@ source venv/bin/activate
 
 #### Install dependencies
 
-Create a requirements.txt file with the following content:
-
-```text
-django
-djangorestframework
-django-cors-headers
-psycopg2-binary
-```
-
-Then run:
-
 ```bash
 pip install -r requirements.txt
-```
-
-#### Initialize project
-
-```bash
-django-admin startproject core .
-python manage.py startapp analytics
 ```
 
 #### Database migration
@@ -114,10 +98,9 @@ Backend is now active at http://127.0.0.1:8000/
 
 #### Initialize frontend
 
-Open a new terminal, navigate to the project root, and run:
+Open a new terminal, navigate to the project root, and then go to the frontend folder:
 
 ```bash
-npm create vite@latest frontend -- --template react
 cd frontend
 ```
 
