@@ -40,7 +40,7 @@ Before running the code, establish the database to store engagement metrics.
 
 ```sql
 CREATE DATABASE thryvv_db;
-CREATE USER thryvv_admin WITH PASSWORD 'wellness2024';
+CREATE USER thryvv_admin WITH PASSWORD '{YOUR_DESIRED_PASSWORD}';
 GRANT ALL PRIVILEGES ON DATABASE thryvv_db TO thryvv_admin;
 -- For Postgres 15+ ensuring schema permissions:
 GRANT ALL ON SCHEMA public TO thryvv_admin;
