@@ -2,7 +2,15 @@
 
 ## Overview
 
-This repository contains the technical infrastructure for the Thryvv wellness platform's administrative dashboard. It is designed to provide HR Directors and Associates with aggregated, anonymized insights into employee sentiment and engagement, strictly adhering to "POPI-first" privacy constraints.
+The Thryvv Asministrative Dashboard provides the high-value organizational insight layer for the Thryvv wellness platform. It is designed to provide HR Directors and Associates with aggregated, anonymized insights into employee sentiment and engagement, supporting data driven decision making while strictly adhering to "POPI-first" privacy constraints.
+
+This repository contains the technical infrastructure required to prototype and evolve this insight layer. Utilizing sample and mocked data, the project focuses on: 
+
+1. Defining a data model for anonymized wellness engagment which factors in engagement frequency, prompt or programme completion, dominant themes (e.g. stress, motivation), and returns behavior overtime.
+
+2. Prototyping an internal organisation dashboard that provides visulization of data such as engagment trends, content or prompt format performing the best, and high-level cohort patterns without revealing individual data.
+
+3. Demonstrating how this insight layer could support B2B decision-making by highlighting engagement spikes/drops, identifying effective interventions, and surfacing meaningfull patterns found within engagement data.
 
 ## Tech Stack
 
@@ -271,3 +279,63 @@ This project uses a decoupled MVC pattern:
   ```
 
 - **Frontend (port 5173):** Stop any other Vite servers or change the port in `vite.config.js`.
+
+## Contributing
+
+To ensure a consistent, scalable, and high-quality development workflow, all contributers should adhere to the following guidelines.
+
+
+### 1. Workflow
+
+All work must originate from a user story within Jira.
+
+Each story should include:
+
+- A clear formatted user story or problem statement for issues
+- Acceptance criterea
+- Any extra technical notes, constraints, or dependencies needed to be added
+
+**Work should only begin when assigned the issue through Jira**
+
+## 2. Branching Strategy (Git Flow)
+
+We use **Git Flow** for all sprints **after the initial setup**.
+
+### Primary Branches
+
+- `main` — Production-ready code  
+- `sprintX` — The development for the current sprint number X
+
+### Supporting Branches
+
+- `feature/<ticket-number>-short-description`  
+- `bugfix/<ticket-number>-short-description`  
+- `release/<version>`  
+
+### Branching Rules
+
+1. Create new branches **from `sprintX`**.  
+2. Always include the **ticket number** in branch names.  
+3. Commit frequently with clear, descriptive messages.  
+4. Open a **Pull Request (PR)** into `sprintX` when work is complete.  
+5. All PRs into sprintX must receive **at least two reviewer approval**.  
+6. During a release cycle, `sprintX` merges into `main` following Git Flow conventions.
+
+## 3. Pull Request Requirements
+
+Each PR must include:
+
+- A description or link to the corresponding Jira issue/story  
+- A summary of changes  
+- Step-by-step testing instructions if nessasary 
+- Screenshots or recordings for UI-related changes if significant  
+- Notes on database significant changes such as new relations or removing old relations
+
+### General
+
+- Never commit `.env` files or similar "secrets".
+- Follow the latest style conventions for any dependencies such as React or Django.
+- Ensure code is readable, documented/commented, and modular.
+- Finished features should not have any commented out code, or unused imports.
+- Test your code locally before opening a PR, and validate endpoints through Postman if needed.
+- When commiting code adhere to this convention https://www.conventionalcommits.org/en/v1.0.0/.
