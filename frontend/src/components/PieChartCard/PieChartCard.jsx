@@ -1,49 +1,67 @@
-import Card from 'react-bootstrap/Card';
-import { PieChart, Pie, Tooltip, Cell, ResponsiveContainer } from 'recharts';
+import { useState, useEffect } from "react";
+import { Card, Text, Stack, Group } from "@mantine/core";
+import { DonutChart } from "@mantine/charts";
 
-const COLORS = [
-    "#ff0000",
-    "#ff8400",
-    "#fff200",
-    "#047000",
-    "#1f009c",
-    "#a200ff",
-    "#ff00bb"
-];
+export default function PieChartCard({
+    title = 'Topic Interest Snapshot',
+    subtitle = 'Aggregated from Community, AI Chat, Consultations, and Courses',
+    timeframe = 'day'
+ }) {
 
-export const PieChartCard = ({ chart }) => {
-    if (!chart || !chart.data || !chart.data.length ) return null;
-    const { title, data } = chart;
+    const [data, setData] = useState(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchData = async () => {
+            try {
+                // TODO: Fetch data from database based on timeframe
+
+                // Temporary data
+                setTimeout(() => {
+                    setData([
+                            {name: "Mental Health", value: 34},
+                            {name: "Sleep", value: 22},
+                            {name: "Stress", value: 18},
+                            {name: "Exercise", value: 14},
+                            {name: "Nutrition", value: 12},
+                        ]);
+                    setLoading(false);
+                }, 100);
+            } catch (error) {
+                console.error('Error fetching piechart data:', error);
+                setData(null);
+                setLoading(false);
+            }
+        };
+    fetchData();
+    }, [timeframe]);
+
     return (
-        <Card className="pie-chart-card">
-            <Card.Body style={{ padding: "1rem", display: "flex", flexDirection: "column" }}>
+        <Card
+        withBorder
+        padding="lg"
+        radius="md"
+        className="pie-chart-card"
+        shadow="xs"
+        >
+            <Stack gap="xs">
                 {title && (
-                    <div style={{ fontWeight: "bold", marginBottom: "0.75rem", fontSize: "1rem", textAlign: "center"}}>
+                    <Text fw={600} size="sm" tt="uppercase" c="bold">
                         {title}
-                    </div>
+                    </Text>
                 )}
-                <div style={{ width: "100%", height: 200 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                            <Pie
-                                data={data}
-                                dataKey="value"
-                                nameKey="name"
-                                outerRadius="80%"
-                                paddingAngle={2}
-                            >
-                                {data.map((_, index) => (
-                                    <Cell
-                                        key={index}
-                                        fill={COLORS[index % COLORS.length]}
-                                    />
-                                ))}
-                            </Pie>
-                            <Tooltip />
-                        </PieChart>
-                    </ResponsiveContainer>
-                </div>
-            </Card.Body>
+                    <Text fw={300} size="sm" c="dimmed">
+                        {subtitle}
+                    </Text>
+            </Stack>
+            {!loading && data && (
+                <DonutChart
+                    data={data}
+                    withTooltip
+                    size={180}
+                    innerRadius={25}
+                />
+            )}
         </Card>
     );
 };
