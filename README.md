@@ -132,6 +132,32 @@ python manage.py makemigrations
 python manage.py migrate
 ```
 
+#### Set up database schema (Optional)
+
+If you need to manually set up the database schema using SQL, run the setup script:
+
+```bash
+# Connect to PostgreSQL and run the setup script
+psql -U thryvv_admin -d thryvv_db -f analytics/setuptable.sql
+```
+
+**Note:** This step is optional if you've already run `python manage.py migrate`, as Django migrations create the tables automatically.
+
+#### Populate database with mock data
+
+To generate sample data for testing and development:
+
+```bash
+python analytics/populate_table.py
+```
+
+This script will:
+- Create sample companies, users, and wellness metrics
+- Generate mock engagement data across various categories (activities, habits, courses, events, etc.)
+- Populate the database with realistic test data for dashboard visualization
+
+**Note:** Ensure your virtual environment is activated and the database is properly configured before running this script.
+
 #### Create admin user
 
 ```bash
