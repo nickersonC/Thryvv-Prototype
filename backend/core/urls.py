@@ -17,8 +17,10 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 from analytics.views import LoginView
+from analytics.views import TopicInterestView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/login/', LoginView.as_view(), name='login'),
+    path('api/topics/<timeframe>', TopicInterestView.as_view(), name='topics-data-by-timeframe')
 ]

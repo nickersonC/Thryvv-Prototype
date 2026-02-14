@@ -8,3 +8,10 @@ export const login = async (username, password) => {
         return response.data;
     } catch (error) { throw error; }
 };
+
+export const getDataByTimeframe = async (endpoint, timeframe) => {
+    try {
+        const response = await axios.get(`${API_URL}/${endpoint}/${timeframe}`);
+        return response.data
+    } catch (error) { throw error; }
+}

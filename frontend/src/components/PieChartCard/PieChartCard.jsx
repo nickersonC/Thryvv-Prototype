@@ -1,21 +1,15 @@
 import { useState, useEffect } from "react";
 import { Card, Text, Stack, Group, Box } from "@mantine/core";
 import { DonutChart } from "@mantine/charts";
+import { getDataByTimeframe } from "../../services/api";
 
 const COLOURS = ['#6dcdb3', '#a78ac9', '#f3a161', '#e76e51', '#457b9d', '#d1d1d1'];
-
-const TEMP_DATA = [
-                    {name: "Mental Health", value: 50},
-                    {name: "Sleep", value: 50},
-                    {name: "Stress", value: 18},
-                    {name: "Exercise", value: 14},
-                    {name: "Nutrition", value: 12},
-                    ]
 
 export default function PieChartCard({
     title = 'Topic Interest Snapshot',
     subtitle = 'Aggregated from Community, AI Chat, Consultations, and Courses',
-    timeframe = 'day'
+    timeframe = 'day',
+    endpoint = 'topics'
  }) {
 
     const [data, setData] = useState(null);
@@ -24,20 +18,18 @@ export default function PieChartCard({
     useEffect(() => {
         const fetchData = async () => {
             try {
-                // TODO: Fetch data from database based on timeframe
-
-                // Temporary data
-                setTimeout(() => {
-                    const total = TEMP_DATA.reduce((sum, item) => sum + item.value, 0);
-                    const processedData = TEMP_DATA.map((item, index) => ({
-                        ...item,
-                        value: item.value,
-                        percentage: Math.round((item.value/total*100)),
-                        color: COLOURS[index % COLOURS.length]
-                    }));
-                    setData(processedData)
-                    setLoading(false);
-                }, 100);
+                setLoading(true);
+                const backendData = await getDataByTimeframe(endpoint, timeframe);
+                const sortedData = backendData.sort((a, b) => b.value - a.value);
+                const total = sortedData.reduce((sum, item) => sum + item.value, 0);
+                const processedData = sortedData.map((item, index) => ({
+                    ...item,
+                    value: item.value,
+                    percentage: total > 0 ? Math.round((item.value/total*100)) : 0,
+                    color: COLOURS[index % COLOURS.length]
+                }));
+                setData(processedData)
+                setLoading(false);
 
             } catch (error) {
                 console.error('Error fetching piechart data:', error);
@@ -46,7 +38,7 @@ export default function PieChartCard({
             }
         };
     fetchData();
-    }, [timeframe]);
+    }, [endpoint, timeframe]);
 
     return (
         <Card
@@ -73,7 +65,6 @@ export default function PieChartCard({
                     withTooltip
                     tooltipDataSource="segment"
                     size={180}
-                    innerRadius={25}
                     thickness={35}
                 />
             )}
