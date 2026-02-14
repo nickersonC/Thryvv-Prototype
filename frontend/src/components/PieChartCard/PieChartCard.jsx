@@ -3,13 +3,16 @@ import { Card, Text, Stack, Group, Box } from "@mantine/core";
 import { DonutChart } from "@mantine/charts";
 import { getDataByTimeframe } from "../../services/api";
 
-const COLOURS = ['#6dcdb3', '#a78ac9', '#f3a161', '#e76e51', '#457b9d', '#d1d1d1'];
+const COLOURS = ['#6dcdb3', '#a78ac9', '#8a86e1', '#f3a161', '#e76e51', '#e65889', '#457b9d', '#d1d1d1'];
 
 export default function PieChartCard({
     title = 'Topic Interest Snapshot',
     subtitle = 'Aggregated from Community, AI Chat, Consultations, and Courses',
     timeframe = 'day',
-    endpoint = 'topics'
+    endpoint = 'topics',
+    size = 360,
+    thickness = 60,
+    segments = 8
  }) {
 
     const [data, setData] = useState(null);
@@ -22,7 +25,20 @@ export default function PieChartCard({
                 const backendData = await getDataByTimeframe(endpoint, timeframe);
                 const sortedData = backendData.sort((a, b) => b.value - a.value);
                 const total = sortedData.reduce((sum, item) => sum + item.value, 0);
-                const processedData = sortedData.map((item, index) => ({
+                const shownSliceSegment = sortedData.slice(0, segments-1);
+                const otherSliceSegment = sortedData.slice(segments-1);
+                let shownSliceData = [...shownSliceSegment];
+                if (otherSliceSegment.length > 0){
+                    const otherTotal = otherSliceSegment.reduce(
+                        (sum, item) => sum + item.value,
+                        0
+                    );
+                    shownSliceData.push({
+                        name: "Other",
+                        value: otherTotal
+                    });
+                }
+                const processedData = shownSliceData.map((item, index) => ({
                     ...item,
                     value: item.value,
                     percentage: total > 0 ? Math.round((item.value/total*100)) : 0,
@@ -64,8 +80,8 @@ export default function PieChartCard({
                     data={data}
                     withTooltip
                     tooltipDataSource="segment"
-                    size={180}
-                    thickness={35}
+                    size={size}
+                    thickness={thickness}
                 />
             )}
             {!loading && data && (

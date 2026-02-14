@@ -14,4 +14,4 @@ export const getDataByTimeframe = async (endpoint, timeframe) => {
         const response = await axios.get(`${API_URL}/${endpoint}/${timeframe}`);
         return response.data
     } catch (error) { throw error; }
-}
+};
