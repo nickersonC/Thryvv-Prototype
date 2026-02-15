@@ -4,7 +4,7 @@
   padding: 10px 12px;
   background: #ffffff;
   overflow: visible;
-  width: min(100%, 760px);
+  width: min(100%);
   box-sizing: border-box;
 }
 
