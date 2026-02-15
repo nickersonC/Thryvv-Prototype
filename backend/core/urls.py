@@ -16,10 +16,11 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-from analytics.views import LoginView, AggregateStatsView
+from analytics.views import LoginView, AggregateStatsView, TopicInterestView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/login/', LoginView.as_view(), name='login'),
     path('api/aggregate-stats/', AggregateStatsView.as_view(), name='aggregate-stats')
+    path('api/topics/<timeframe>', TopicInterestView.as_view(), name='topics-data-by-timeframe')
 ]
