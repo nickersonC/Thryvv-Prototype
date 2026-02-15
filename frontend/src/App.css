@@ -438,9 +438,8 @@ input {
 
 .stat-card {
     background: var(--color-bg-card);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius);
     box-shadow: var(--shadow-card);
-    padding: var(--spacing-lg);
     min-height: 180px;
     transition: all var(--transition-base);
 }
@@ -459,14 +458,14 @@ input {
 
 .chart-card {
     background: var(--color-bg-card);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius);
     box-shadow: var(--shadow-card);
-    padding: var(--spacing-lg);
     transition: all var(--transition-base);
 }
 
 .chart-card:hover {
     box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
 }
 
 .chart-large {
