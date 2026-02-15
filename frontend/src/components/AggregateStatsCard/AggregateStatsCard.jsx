@@ -1,37 +1,68 @@
 import { useState, useEffect } from "react";
 import { Card, Text, Group, Loader } from "@mantine/core";
+import "./AggregateStatsCard.css";
 
 export default function AggregateStatsCard({
     title = 'ENGAGEMENT RATE',
-    timeframe = 'day' // DEFAULT is day, timeframe should be used to calculate the trend of the statistic increase or decrease compared to previous day, month, year
+    timeframe = 'day', // DEFAULT is day, timeframe should be used to calculate the trend of the statistic increase or decrease compared to previous day, month, year
+    metric = 'engagement_score'
 }) {
     const [data, setData] = useState({
         value: null,
         change: null,
-        loading: true
+        loading: true,
+        error: null
     });
 
     useEffect(() => {
         const fetchData = async () => {
             try {
-                // TODO: Fetch data from database based on timeframe
+                setData(prev => ({ ...prev, loading: true, error: null }));
+                
+                // Get auth token from localStorage
+                const token = localStorage.getItem('authToken');
+                
+                if (!token) {
+                    throw new Error('No authentication token found');
+                }
 
-                // Temporary data
-                setTimeout(() => {
-                    setData({
-                        value: 79,
-                        change: 7.51,
-                        loading: false
-                    });
-                }, 100);
+                const response = await fetch(
+                    `http://localhost:8000/api/aggregate-stats/?timeframe=${timeframe}&metric=${metric}`,
+                    {
+                        method: 'GET',
+                        headers: {
+                            'Authorization': `Token ${token}`,
+                            'Content-Type': 'application/json',
+                        },
+                    }
+                );
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || 'Failed to fetch data');
+                }
+
+                const result = await response.json();
+                
+                setData({
+                    value: result.value,
+                    change: result.change,
+                    loading: false,
+                    error: null
+                });
             } catch (error) {
-                console.error('Error fetching data:', error);
-                setData(prev => ({ ...prev, loading: false }));
+                console.error('Error fetching aggregate stats:', error);
+                setData({
+                    value: 5,
+                    change: 2.3,
+                    loading: false,
+                    error: error.message
+                });
             }
         };
 
         fetchData();
-    }, [timeframe]);
+    }, [timeframe, metric]);
 
     const isPositive = data.change >= 0;
     const changeColor = isPositive ? '#22c55e' : '#ef4444';

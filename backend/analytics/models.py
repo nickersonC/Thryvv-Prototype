@@ -16,4 +16,5 @@ class DailyWellnessMetric(models.Model):
     response_count = models.IntegerField(default=0)
 
     class Meta:
+        db_table = 'daily_wellness_metrics'
         unique_together = ('company', 'date')
