@@ -277,7 +277,12 @@ const TimeSelectorNav = ({
   onIntervalChange,
   className,
 }: TimeSelectorNavProps) => {
-  const range = useMemo(() => normalizeRange(startDate, endDate), [startDate, endDate]);
+  const normalizedStartDay = startDate ? startOfDay(startDate).getTime() : null;
+  const normalizedEndDay = endDate ? startOfDay(endDate).getTime() : null;
+  const range = useMemo(
+    () => normalizeRange(startDate, endDate),
+    [normalizedStartDay, normalizedEndDay]
+  );
   const safeInitialDate = useMemo(
     () => clampDateToRange(initialAnchorDate, range),
     [initialAnchorDate, range]
