@@ -5,12 +5,23 @@ import { getDataByTimeframe } from "../../services/api";
 
 const COLOURS = ['#6dcdb3', '#a78ac9', '#8a86e1', '#f3a161', '#e76e51', '#e65889', '#457b9d', '#d1d1d1'];
 
+const TEMP_DATA = [ {name: "Deadlines", value: 2},
+                    {name: "Insomnia", value: 2},
+                    {name: "Therapy", value: 7},
+                    {name: "Hygiene", value: 10},
+                    {name: "Mental Health", value: 25},
+                    {name: "Sleep", value: 25},
+                    {name: "Stress", value: 18},
+                    {name: "Exercise", value: 14},
+                    {name: "Nutrition", value: 12},
+                    ]
+
 export default function PieChartCard({
     title = 'Topic Interest Snapshot',
     subtitle = 'Aggregated from Community, AI Chat, Consultations, and Courses',
     timeframe = 'day',
     endpoint = 'topics',
-    size = 360,
+    size = 300,
     thickness = 60,
     segments = 8
  }) {
@@ -22,7 +33,9 @@ export default function PieChartCard({
         const fetchData = async () => {
             try {
                 setLoading(true);
-                const backendData = await getDataByTimeframe(endpoint, timeframe);
+                // using temp data instead for showing off frontend
+                const backendData = TEMP_DATA;
+                // const backendData = await getDataByTimeframe(endpoint, timeframe);
                 const sortedData = backendData.sort((a, b) => b.value - a.value);
                 const total = sortedData.reduce((sum, item) => sum + item.value, 0);
                 const shownSliceSegment = sortedData.slice(0, segments-1);
@@ -74,7 +87,7 @@ export default function PieChartCard({
                         {subtitle}
                     </Text>
             </Stack>
-            <Group>
+            <Group wrap="nowrap">
             {!loading && data && (
                 <DonutChart
                     data={data}
@@ -87,7 +100,7 @@ export default function PieChartCard({
             {!loading && data && (
                 <Stack spacing={8}>
                     {data.map((item) => (
-                        <Group key={item.name} spacing={8} noWrap>
+                        <Group key={item.name} spacing={8} wrap="nowrap">
                             <Box
                                 style={{
                                     width: 12,

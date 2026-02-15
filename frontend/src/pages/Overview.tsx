@@ -46,10 +46,10 @@ const Overview = ({ filters = ["All", "Today", "Week", "Month"] }) => {
       <div className="charts-grid">
         <div className="chart-card large">
           {/* Participation Trends chart */}
-          <PieChartCard />
         </div>
         <div className="chart-card small">
           {/* Topic Interest Snapshot chart */}
+          <PieChartCard />
         </div>
       </div>
 
