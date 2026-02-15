@@ -21,8 +21,8 @@ export default function PieChartCard({
     subtitle = 'Aggregated from Community, AI Chat, Consultations, and Courses',
     timeframe = 'day',
     endpoint = 'topics',
-    size = 300,
-    thickness = 60,
+    size = 260,
+    thickness = 45,
     segments = 8
  }) {
 
@@ -100,13 +100,14 @@ export default function PieChartCard({
             {!loading && data && (
                 <Stack spacing={8}>
                     {data.map((item) => (
-                        <Group key={item.name} spacing={8} wrap="nowrap">
+                        <Group key={item.name} spacing={8} wrap="nowrap" align="center">
                             <Box
                                 style={{
                                     width: 12,
                                     height: 12,
                                     borderRadius: '50%',
-                                    backgroundColor: item.color
+                                    backgroundColor: item.color,
+                                    flexShrink: 0
                                 }}
                             />
                             <Text c="dimmed" style={{ flexGrow: 1 }}>
