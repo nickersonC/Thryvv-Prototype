@@ -1,0 +1,268 @@
+<html xmlns:v="urn:schemas-microsoft-com:vml"
+xmlns:o="urn:schemas-microsoft-com:office:office"
+xmlns:x="urn:schemas-microsoft-com:office:excel"
+xmlns="http://www.w3.org/TR/REC-html40">
+
+<head>
+<meta http-equiv=Content-Type content="text/html; charset=utf-8">
+<meta name=ProgId content=Excel.Sheet>
+<meta name=Generator content="Microsoft Excel 15">
+<link id=Main-File rel=Main-File href="../db_table_sheet.htm">
+<link rel=File-List href=filelist.xml>
+<link rel=Stylesheet href=stylesheet.css>
+<style>
+<!--table
+	{mso-displayed-decimal-separator:"\.";
+	mso-displayed-thousand-separator:"\,";}
+@page
+	{margin:.75in .7in .75in .7in;
+	mso-header-margin:.3in;
+	mso-footer-margin:.3in;}
+-->
+</style>
+<![if !supportTabStrip]><script language="JavaScript">
+<!--
+function fnUpdateTabs()
+ {
+  if (parent.window.g_iIEVer>=4) {
+   if (parent.document.readyState=="complete"
+    && parent.frames['frTabs'].document.readyState=="complete")
+   parent.fnSetActiveSheet(0);
+  else
+   window.setTimeout("fnUpdateTabs();",150);
+ }
+}
+
+if (window.name!="frSheet")
+ window.location.replace("../db_table_sheet.htm");
+else
+ fnUpdateTabs();
+//-->
+</script>
+<![endif]>
+</head>
+
+<body link="#467886" vlink="#96607D">
+
+<table border=0 cellpadding=0 cellspacing=0 width=1123 style='border-collapse:
+ collapse;table-layout:fixed;width:842pt'>
+ <col width=71 style='width:53pt'>
+ <col width=353 style='mso-width-source:userset;mso-width-alt:11306;width:265pt'>
+ <col width=163 style='mso-width-source:userset;mso-width-alt:5205;width:122pt'>
+ <col width=379 style='mso-width-source:userset;mso-width-alt:12117;width:284pt'>
+ <col width=157 style='mso-width-source:userset;mso-width-alt:5034;width:118pt'>
+ <tr height=21 style='height:16.0pt'>
+  <td height=21 width=71 style='height:16.0pt;width:53pt'></td>
+  <td width=353 style='width:265pt'></td>
+  <td width=163 style='width:122pt'></td>
+  <td width=379 style='width:284pt'></td>
+  <td width=157 style='width:118pt'></td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl65 dir=LTR width=353 style='width:265pt'>Table Name</td>
+  <td class=xl65 dir=LTR width=163 style='border-left:none;width:122pt'>Module</td>
+  <td class=xl65 dir=LTR width=379 style='border-left:none;width:284pt'>Purpose
+  of Table</td>
+  <td class=xl65 dir=LTR width=157 style='border-left:none;width:118pt'>Key
+  Dependencies (Foreign Keys)</td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>companies</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Core</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Stores B2B organization details for grouping employees and
+  generating aggregate reports.</td>
+  <td class=xl67 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>None</td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>users</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Core</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Manages individual employee accounts, authentication status, and
+  company affiliation.</td>
+  <td class=xl68 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>companies</td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>physical_activities</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Wellness</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Logs raw daily physical metrics (steps, heart rate) synced from
+  wearables.</td>
+  <td class=xl68 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>users</td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>daily_wellness_logs</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Wellness</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Stores manual daily user check-ins (mood, sleep, journal) for
+  sentiment analysis.</td>
+  <td class=xl68 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>users</td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>habit_definitions</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Habits</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>A central catalog of all available habits users can choose to
+  track (e.g., &quot;Drink Water&quot;).</td>
+  <td class=xl67 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>None</td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>user_habits</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Habits</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Links a user to a specific habit definition, tracking their
+  active goals.</td>
+  <td class=xl68 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>users<font class="font5">, </font><font class="font7">habit_definitions</font></td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>habit_completions</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Habits</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Records the daily status (Completed/Skipped) of an assigned
+  habit.</td>
+  <td class=xl68 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>user_habits</td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>courses</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Learning</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Stores metadata for educational content (instructors,
+  categories, duration).</td>
+  <td class=xl67 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>None</td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>user_course_enrollments</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Learning</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Tracks an individual user's progress and completion status for a
+  specific course.</td>
+  <td class=xl68 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>users<font class="font5">, </font><font class="font7">courses</font></td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>events</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Learning</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Manages corporate wellness events, workshops, and seminars.</td>
+  <td class=xl67 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>None</td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>event_interactions</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Learning</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Tracks user engagement with events (Impressions vs. RSVPs vs.
+  Attendance) for ROI calculation.</td>
+  <td class=xl68 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>users<font class="font5">, </font><font class="font7">events</font></td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>content_topics</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Community</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Normalized categories (e.g., &quot;Anxiety&quot;) used to tag
+  posts and chat sessions.</td>
+  <td class=xl67 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>None</td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>community_posts</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Community</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Stores user-generated content (questions, stories) for the
+  social feed.</td>
+  <td class=xl68 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>users<font class="font5">, </font><font class="font7">content_topics</font></td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>post_interactions</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Community</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Logs likes and comments to measure community engagement depth.</td>
+  <td class=xl68 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>users<font class="font5">, </font><font class="font7">community_posts</font></td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>appointments</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Community</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Tracks bookings with professional service providers (Therapists,
+  Nutritionists).</td>
+  <td class=xl68 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>users</td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>ai_chat_sessions</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Community</td>
+  <td class=xl67 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>Logs metadata from AI Assistant interactions to detect trending
+  employee concerns (anonymized).</td>
+  <td class=xl68 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>users</td>
+ </tr>
+ <tr height=41 style='height:31.0pt'>
+  <td height=41 style='height:31.0pt'></td>
+  <td class=xl66 dir=LTR width=353 style='border-top:none;width:265pt'>daily_wellness_metrics</td>
+  <td class=xl67 dir=LTR width=163 style='border-top:none;border-left:none;
+  width:122pt'>Analytics</td>
+  <td class=xl66 dir=LTR width=379 style='border-top:none;border-left:none;
+  width:284pt'>The Output Table.<font class="font5"> Stores aggregated,
+  anonymized scores per company per day for the Dashboard.</font></td>
+  <td class=xl68 dir=LTR width=157 style='border-top:none;border-left:none;
+  width:118pt'>companies</td>
+ </tr>
+ <![if supportMisalignedColumns]>
+ <tr height=0 style='display:none'>
+  <td width=71 style='width:53pt'></td>
+  <td width=353 style='width:265pt'></td>
+  <td width=163 style='width:122pt'></td>
+  <td width=379 style='width:284pt'></td>
+  <td width=157 style='width:118pt'></td>
+ </tr>
+ <![endif]>
+</table>
+
+</body>
+
+</html>
