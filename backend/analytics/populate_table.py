@@ -32,7 +32,7 @@ django.setup()
 from django.utils import timezone
 from analytics.models import (
     Company, EndUser, DailyWellnessMetric,
-    PhysicalActivity, DailyWellnessLog,
+    PhysicalActivityMetric, BaselineCheckIn, BaselineCheckInEmotion, Emotion,
     HabitDefinition, UserHabit, HabitCompletion,
     Course, UserCourseEnrollment,
     Event, EventInteraction,
@@ -84,31 +84,38 @@ def populate():
         for user in users:
             # 80% chance of activity
             if random.random() > 0.2:
-                # Physical
-                PhysicalActivity.objects.get_or_create(
+                # Physical Activity
+                PhysicalActivityMetric.objects.get_or_create(
                     user=user,
-                    date=current_date,
+                    recorded_at=timezone.make_aware(timezone.datetime.combine(current_date, timezone.datetime.min.time())),
                     defaults={
                         'steps_count': random.randint(2000, 15000),
                         'calories_burned': random.randint(1500, 3000),
-                        'avg_bpm': random.randint(60, 90),
-                        'active_minutes': random.randint(10, 120)
+                        'heart_rate_bpm': random.randint(60, 90),
+                        'active_minutes': random.randint(10, 120),
+                        'data_source': 'Manual'
                     }
                 )
-                # Wellness
-                DailyWellnessLog.objects.get_or_create(
+                # Baseline Check-in
+                emotions = Emotion.objects.filter(is_active=True)[:3]
+                checkin, created = BaselineCheckIn.objects.get_or_create(
                     user=user,
-                    date=current_date,
+                    checkin_timestamp=timezone.make_aware(timezone.datetime.combine(current_date, timezone.datetime.min.time())),
                     defaults={
-                        'mood_score': random.randint(1, 10),
-                        'energy_score': random.randint(1, 10),
-                        'sleep_quality_score': random.randint(1, 10),
-                        'sleep_hours': round(random.uniform(4.0, 9.0), 1),
-                        'wellness_score': random.randint(1, 100),
-                        'journal_entry': "Feeling okay today." if random.random() > 0.5 else "A bit stressed."
+                        'energy_level': random.randint(1, 10),
+                        'stress_level': random.randint(1, 10),
+                        'notes': "Feeling okay today." if random.random() > 0.5 else "A bit stressed."
                     }
                 )
-    print("Created PhysicalActivity and DailyWellnessLog entries.")
+                # Add up to 3 emotions to check-in
+                if created and emotions.exists():
+                    for pos, emotion in enumerate(emotions[:3], 1):
+                        BaselineCheckInEmotion.objects.get_or_create(
+                            checkin=checkin,
+                            emotion=emotion,
+                            position=pos
+                        )
+    print("Created PhysicalActivityMetric and BaselineCheckIn entries.")
 
     # 4. Habits
     habit_defs = []
@@ -239,19 +246,22 @@ def populate():
     for company in companies:
         for day_offset in range(8):
             d = start_date + timedelta(days=day_offset)
-            logs = DailyWellnessLog.objects.filter(user__company=company, date=d)
-            count = logs.count()
+            checkins = BaselineCheckIn.objects.filter(user__company=company, checkin_timestamp__date=d)
+            count = checkins.count()
             
             if count > 0:
-                avg_mood = sum([l.mood_score for l in logs if l.mood_score]) / count
-                sentiment = (avg_mood / 10.0) 
+                # Calculate average energy and stress for the day
+                avg_energy = sum([c.energy_level for c in checkins if c.energy_level]) / count
+                avg_stress = sum([c.stress_level for c in checkins if c.stress_level]) / count
+                # Create sentiment score from wellness metrics (0-1 scale)
+                sentiment = (avg_energy / 10.0 + (10 - avg_stress) / 10.0) / 2
                 
                 DailyWellnessMetric.objects.update_or_create(
                     company=company,
                     date=d,
                     defaults={
                         'engagement_score': random.uniform(50, 90),
-                        'sentiment_score': sentiment,
+                        'sentiment_score': round(sentiment, 2),
                         'response_count': count
                     }
                 )

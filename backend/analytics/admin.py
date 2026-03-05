@@ -1,3 +1,50 @@
 from django.contrib import admin
+from .models import (
+	Emotion,
+	BurnoutRiskLevel,
+	Company,
+	EndUser,
+	BaselineCheckIn,
+	BaselineCheckInEmotion,
+	PhysicalActivityMetric,
+	SentimentLog,
+	SentimentLogEmotion,
+	BurnoutAssessment,
+	HabitDefinition,
+	UserHabit,
+	HabitCompletion,
+	Course,
+	UserCourseEnrollment,
+	Event,
+	EventInteraction,
+	ContentTopic,
+	CommunityPost,
+	PostInteraction,
+	Appointment,
+	AIChatSession,
+	DailyWellnessMetric,
+)
 
-# Register your models here.
+admin.site.register(Emotion)
+admin.site.register(BurnoutRiskLevel)
+admin.site.register(Company)
+admin.site.register(EndUser)
+admin.site.register(BaselineCheckIn)
+admin.site.register(BaselineCheckInEmotion)
+admin.site.register(PhysicalActivityMetric)
+admin.site.register(SentimentLog)
+admin.site.register(SentimentLogEmotion)
+admin.site.register(BurnoutAssessment)
+admin.site.register(HabitDefinition)
+admin.site.register(UserHabit)
+admin.site.register(HabitCompletion)
+admin.site.register(Course)
+admin.site.register(UserCourseEnrollment)
+admin.site.register(Event)
+admin.site.register(EventInteraction)
+admin.site.register(ContentTopic)
+admin.site.register(CommunityPost)
+admin.site.register(PostInteraction)
+admin.site.register(Appointment)
+admin.site.register(AIChatSession)
+admin.site.register(DailyWellnessMetric)
