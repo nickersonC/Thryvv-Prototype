@@ -161,11 +161,38 @@ To generate sample data for testing and development:
 python analytics/populate_table.py
 ```
 
+The populator now supports CLI options for larger and reproducible datasets:
+
+```bash
+python analytics/populate_table.py --help
+```
+
+Available options:
+
+- `--days` Number of days of historical data to generate (default: `730`)
+- `--users-per-company` Number of users created per company (default: `28`)
+- `--seed` Random seed for deterministic generation (default: `42`)
+- `--reset` Deletes existing analytics demo data before seeding
+
+Example commands:
+
+```bash
+# Default: 2 years of data, multi-company, deterministic seed
+python analytics/populate_table.py
+
+# Fresh reseed with heavier volume
+python analytics/populate_table.py --reset --days 730 --users-per-company 35
+
+# Shorter dataset for quick local testing
+python analytics/populate_table.py --days 120 --users-per-company 12 --seed 7
+```
+
 This script will:
 
-- Create sample companies, users, and wellness metrics
-- Generate mock engagement data across various categories (habits, courses, events, etc.)
-- Populate the database with realistic test data for dashboard visualization
+- Create multiple companies and users with different organizational profiles
+- Generate logical behavioral data (check-ins, activity, sentiment, burnout, community, events)
+- Span the generated timeline across the configured historical window (default: 2 years)
+- Populate dashboard-friendly aggregates for analytics visualization
 
 **Note:** Run this after `python manage.py migrate` to ensure the schema is ready. The virtual environment must be activated.
 
