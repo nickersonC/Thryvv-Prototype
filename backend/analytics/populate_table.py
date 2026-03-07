@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
 import django
+from django.db import connection
 from django.utils import timezone
 from dotenv import load_dotenv
 
@@ -277,6 +278,14 @@ def seed_static_entities(users, days):
 
 
 def generate_longitudinal_data(users, days):
+    existing_tables = set(connection.introspection.table_names())
+    has_sentiment_emotions = SentimentLogEmotion._meta.db_table in existing_tables
+    has_appointments = Appointment._meta.db_table in existing_tables
+    has_ai_chat = AIChatSession._meta.db_table in existing_tables
+    has_post_interactions = PostInteraction._meta.db_table in existing_tables
+    has_events = Event._meta.db_table in existing_tables
+    has_event_interactions = EventInteraction._meta.db_table in existing_tables
+
     emotions_by_category = defaultdict(list)
     for emotion in Emotion.objects.filter(is_active=True):
         emotions_by_category[emotion.category].append(emotion)
@@ -385,12 +394,13 @@ def generate_longitudinal_data(users, days):
             )
             sentiment_count += 1
 
-            for emotion in emotion_pool[:2]:
-                SentimentLogEmotion.objects.create(
-                    sentiment_log=s_log,
-                    emotion=emotion,
-                    confidence_score=round(random.uniform(0.62, 0.97), 2),
-                )
+            if has_sentiment_emotions:
+                for emotion in emotion_pool[:2]:
+                    SentimentLogEmotion.objects.create(
+                        sentiment_log=s_log,
+                        emotion=emotion,
+                        confidence_score=round(random.uniform(0.62, 0.97), 2),
+                    )
 
             # Burnout assessments every ~2 weeks or on sustained high stress days.
             if offset % 14 == 0 or stress >= 8:
@@ -415,7 +425,7 @@ def generate_longitudinal_data(users, days):
                 burnout_count += 1
 
             # Lower-frequency activity records.
-            if random.random() < 0.045:
+            if has_appointments and random.random() < 0.045:
                 Appointment.objects.create(
                     user=user,
                     provider_name=random.choice(["MindCare Clinic", "Dr. Lee", "Aster Wellness", "Balance Center"]),
@@ -424,14 +434,14 @@ def generate_longitudinal_data(users, days):
                     status=random.choices(APPOINTMENT_STATUS, weights=[0.25, 0.65, 0.10], k=1)[0],
                 )
 
-            if random.random() < 0.13:
+            if has_ai_chat and random.random() < 0.13:
                 AIChatSession.objects.create(
                     user=user,
                     detected_topic=random.choice(CHAT_TOPICS),
                     message_count=random.randint(6, 35),
                 )
 
-            if all_posts and random.random() < 0.22:
+            if has_post_interactions and all_posts and random.random() < 0.22:
                 target_post = random.choice(all_posts)
                 interaction_type = random.choices(["Like", "Comment"], weights=[0.72, 0.28], k=1)[0]
                 PostInteraction.objects.create(
@@ -446,23 +456,24 @@ def generate_longitudinal_data(users, days):
         "Wellness Checkpoint", "Mindfulness Circle", "Sleep Improvement Workshop", "Nutrition AMA", "Stress Reset Session",
     ]
     start_day = date.today() - timedelta(days=days - 1)
-    for week in range(0, days, 7):
-        event_day = start_day + timedelta(days=week + random.randint(0, 5))
-        event = Event.objects.create(
-            title=random.choice(event_titles),
-            event_type=random.choice(["Workshop", "Seminar", "Social", "Meditation Session"]),
-            start_time=random_dt_for_day(event_day, 10, 17),
-            end_time=random_dt_for_day(event_day, 18, 21),
-        )
-        attendees = random.sample([u for u, _p in users], k=min(40, len(users)))
-        for attendee in attendees:
-            EventInteraction.objects.create(
-                user=attendee,
-                event=event,
-                viewed_at=random_dt_for_day(event_day, 8, 20),
-                rsvp_status=random.choice(["Going", "Maybe", "Declined"]),
-                attended=random.random() < 0.72,
+    if has_events and has_event_interactions:
+        for week in range(0, days, 7):
+            event_day = start_day + timedelta(days=week + random.randint(0, 5))
+            event = Event.objects.create(
+                title=random.choice(event_titles),
+                event_type=random.choice(["Workshop", "Seminar", "Social", "Meditation Session"]),
+                start_time=random_dt_for_day(event_day, 10, 17),
+                end_time=random_dt_for_day(event_day, 18, 21),
             )
+            attendees = random.sample([u for u, _p in users], k=min(40, len(users)))
+            for attendee in attendees:
+                EventInteraction.objects.create(
+                    user=attendee,
+                    event=event,
+                    viewed_at=random_dt_for_day(event_day, 8, 20),
+                    rsvp_status=random.choice(["Going", "Maybe", "Declined"]),
+                    attended=random.random() < 0.72,
+                )
 
     return {
         "checkins": checkin_count,
@@ -505,27 +516,34 @@ def maybe_reset_data(reset):
         return
 
     print("Reset enabled: deleting existing analytics demo data...")
-    PostInteraction.objects.all().delete()
-    EventInteraction.objects.all().delete()
-    SentimentLogEmotion.objects.all().delete()
-    BaselineCheckInEmotion.objects.all().delete()
-    DailyWellnessMetric.objects.all().delete()
-    BurnoutAssessment.objects.all().delete()
-    AIChatSession.objects.all().delete()
-    Appointment.objects.all().delete()
-    PhysicalActivityMetric.objects.all().delete()
-    SentimentLog.objects.all().delete()
-    BaselineCheckIn.objects.all().delete()
-    UserCourseEnrollment.objects.all().delete()
-    HabitCompletion.objects.all().delete()
-    UserHabit.objects.all().delete()
-    CommunityPost.objects.all().delete()
-    Event.objects.all().delete()
-    Course.objects.all().delete()
-    HabitDefinition.objects.all().delete()
-    ContentTopic.objects.all().delete()
-    EndUser.objects.all().delete()
-    Company.objects.all().delete()
+    existing_tables = set(connection.introspection.table_names())
+    reset_order = [
+        PostInteraction,
+        EventInteraction,
+        SentimentLogEmotion,
+        BaselineCheckInEmotion,
+        DailyWellnessMetric,
+        BurnoutAssessment,
+        AIChatSession,
+        Appointment,
+        PhysicalActivityMetric,
+        SentimentLog,
+        BaselineCheckIn,
+        UserCourseEnrollment,
+        HabitCompletion,
+        UserHabit,
+        CommunityPost,
+        Event,
+        Course,
+        HabitDefinition,
+        ContentTopic,
+        EndUser,
+        Company,
+    ]
+
+    for model in reset_order:
+        if model._meta.db_table in existing_tables:
+            model.objects.all().delete()
 
 
 def parse_args():

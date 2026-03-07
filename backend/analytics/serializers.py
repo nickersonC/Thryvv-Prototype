@@ -6,6 +6,7 @@ Updated for normalized emotions with junction tables
 from rest_framework import serializers
 from .models import (
     Emotion,
+    Company,
     BaselineCheckIn,
     BaselineCheckInEmotion,
     SentimentLog,
@@ -25,6 +26,14 @@ class EmotionSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'category', 'is_active']
 
 
+class CompanySerializer(serializers.ModelSerializer):
+    """Serializer for company dropdown/auth selection."""
+
+    class Meta:
+        model = Company
+        fields = ['id', 'name', 'industry', 'subscription_tier']
+
+
 class UserSerializer(serializers.ModelSerializer):
     """
     Serializer for EndUser profile data
@@ -34,11 +43,23 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = EndUser
         fields = [
-            'id', 'username', 'email', 'first_name', 'last_name',
-            'company', 'company_name', 'role', 'date_of_birth',
-            'gender', 'employee_id', 'is_active', 'created_at'
+            'id',
+            'company',
+            'company_name',
+            'email',
+            'first_name',
+            'last_name',
+            'date_joined',
+            'last_login',
+            'is_active',
+            'age_range',
+            'employment_category',
+            'location',
+            'gender',
+            'data_consent_agreed',
+            'data_consent_date',
         ]
-        read_only_fields = ['id', 'created_at', 'company_name']
+        read_only_fields = ['id', 'company_name']
 
 
 class BurnoutRiskLevelSerializer(serializers.ModelSerializer):

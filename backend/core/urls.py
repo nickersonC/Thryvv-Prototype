@@ -18,7 +18,9 @@ from django.contrib import admin
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from analytics.views import (
+    AggregateStatsView,
     EmotionViewSet,
+    CompanyViewSet,
     BaselineCheckInViewSet,
     UserProfileViewSet,
     DailyAggregateViewSet,
@@ -28,6 +30,7 @@ from analytics.views import (
 
 router = DefaultRouter()
 router.register(r'emotions', EmotionViewSet, basename='emotion')
+router.register(r'companies', CompanyViewSet, basename='company')
 router.register(r'baseline-checkins', BaselineCheckInViewSet, basename='baseline-checkin')
 router.register(r'users', UserProfileViewSet, basename='user-profile')
 router.register(r'daily-aggregate', DailyAggregateViewSet, basename='daily-aggregate')
@@ -36,5 +39,6 @@ router.register(r'burnout-assessments', BurnoutAssessmentViewSet, basename='burn
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/aggregate-stats/', AggregateStatsView.as_view(), name='aggregate-stats'),
     path('api/', include(router.urls)),
 ]

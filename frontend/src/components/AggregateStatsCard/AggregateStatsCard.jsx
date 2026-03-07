@@ -19,8 +19,8 @@ export default function AggregateStatsCard({
             try {
                 setData(prev => ({ ...prev, loading: true, error: null }));
                 
-                // Get auth token from localStorage
-                const token = localStorage.getItem('authToken');
+                // Use token generated from selected company on login
+                const token = localStorage.getItem('token');
                 
                 if (!token) {
                     throw new Error('No authentication token found');

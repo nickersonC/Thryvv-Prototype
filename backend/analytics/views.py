@@ -3,12 +3,13 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from django.contrib.auth import authenticate
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.authtoken.models import Token
 from django.db.models import Avg
 from datetime import datetime, timedelta
 from django.utils import timezone
 from django.db.models import Count
+from django.core import signing
 
 from .models import (
      CommunityPost,
@@ -28,6 +29,7 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from .serializers import (
     EmotionSerializer,
+    CompanySerializer,
     BaselineCheckInSerializer,
     UserSerializer,
     BurnoutRiskLevelSerializer,
@@ -45,20 +47,37 @@ class LoginView(APIView):
         return Response({'error': 'Invalid Credentials'}, status=401)
     
 class AggregateStatsView(APIView):
-    permission_classes = [IsAuthenticated]
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def _resolve_company(self, request):
+        auth_header = request.headers.get('Authorization', '')
+        if auth_header.startswith('Token '):
+            raw_token = auth_header.split(' ', 1)[1].strip()
+            try:
+                payload = signing.loads(raw_token, salt='thryvv-company-auth')
+                company_id = payload.get('company_id')
+                return Company.objects.filter(id=company_id).first()
+            except Exception:
+                pass
+
+        # Backward compatibility for old authenticated flow.
+        if hasattr(request.user, 'company'):
+            return request.user.company
+
+        return None
     
     def get(self, request):
         timeframe = request.query_params.get('timeframe', 'day')
         metric_type = request.query_params.get('metric', 'engagement_score')
 
-        # Get user's company (assumes user.company exists and is logged in)
-        if not hasattr(request.user, 'company'):
+        company = self._resolve_company(request)
+        if not company:
             return Response(
-                {'error': 'User not associated with a company'}, 
+                {'error': 'Unable to resolve company from token'}, 
                 status=status.HTTP_400_BAD_REQUEST
             )
-        
-        company = request.user.company
+
         today = datetime.now().date()
         
         if timeframe == 'day':
@@ -199,6 +218,27 @@ class EmotionViewSet(viewsets.ReadOnlyModelViewSet):
     """Read-only ViewSet for emotions"""
     queryset = Emotion.objects.all()
     serializer_class = EmotionSerializer
+
+
+class CompanyViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read-only companies plus generated company token endpoint."""
+
+    queryset = Company.objects.all().order_by('name')
+    serializer_class = CompanySerializer
+
+    @action(detail=True, methods=['post'])
+    def generate_token(self, request, pk=None):
+        company = self.get_object()
+        payload = {
+            'company_id': company.id,
+            'company_name': company.name,
+        }
+        token = signing.dumps(payload, salt='thryvv-company-auth')
+        return Response({
+            'token': token,
+            'company_id': company.id,
+            'company_name': company.name,
+        })
 
 
 class BaselineCheckInViewSet(viewsets.ModelViewSet):
