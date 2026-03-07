@@ -3,10 +3,13 @@ import helpIcon from "../assets/vectors/help.svg";
 import pulseIcon from "../assets/vectors/pulse.svg";
 import settingsIcon from "../assets/vectors/settings.svg";
 
-export default function Header() {
+export default function Header({ onMenuClick }) {
   return (
     <header className="header">
       <div className="header-left">
+        <button className="hamburger-btn" onClick={onMenuClick}>
+          <span /><span /><span />
+        </button>
         <button className="back-button">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor">
             <path d="M12 4L6 10l6 6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
