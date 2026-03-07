@@ -1,7 +1,6 @@
-import { useState, useEffect } from "react";
+import { useMemo } from "react";
 import { Card, Text, Stack, Group, Box } from "@mantine/core";
 import { DonutChart } from "@mantine/charts";
-import { getDataByTimeframe } from "../../services/api";
 
 const COLOURS = ['#6dcdb3', '#a78ac9', '#8a86e1', '#f3a161', '#e76e51', '#e65889', '#457b9d', '#d1d1d1'];
 
@@ -19,55 +18,44 @@ const TEMP_DATA = [ {name: "Deadlines", value: 2},
 export default function PieChartCard({
     title = 'Topic Interest Snapshot',
     subtitle = 'Aggregated from Community, AI Chat, Consultations, and Courses',
-    timeframe = 'day',
-    endpoint = 'topics',
+    data = [],
     size = 260,
     thickness = 45,
-    segments = 8
+    segments = 8,
+    loading = false,
  }) {
 
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const processedData = useMemo(() => {
+        if (!data.length) return [];
 
-    useEffect(() => {
-        const fetchData = async () => {
-            try {
-                setLoading(true);
-                // using temp data instead for showing off frontend
-                const backendData = TEMP_DATA;
-                // const backendData = await getDataByTimeframe(endpoint, timeframe);
-                const sortedData = backendData.sort((a, b) => b.value - a.value);
-                const total = sortedData.reduce((sum, item) => sum + item.value, 0);
-                const shownSliceSegment = sortedData.slice(0, segments-1);
-                const otherSliceSegment = sortedData.slice(segments-1);
-                let shownSliceData = [...shownSliceSegment];
-                if (otherSliceSegment.length > 0){
-                    const otherTotal = otherSliceSegment.reduce(
-                        (sum, item) => sum + item.value,
-                        0
-                    );
-                    shownSliceData.push({
-                        name: "Other",
-                        value: otherTotal
-                    });
-                }
-                const processedData = shownSliceData.map((item, index) => ({
-                    ...item,
-                    value: item.value,
-                    percentage: total > 0 ? Math.round((item.value/total*100)) : 0,
-                    color: COLOURS[index % COLOURS.length]
-                }));
-                setData(processedData)
-                setLoading(false);
+        const sortedData = [...data].sort((a,b) => b.value - a.value);
+        const total = sortedData.reduce((sum, item) => sum + item.value, 0);
 
-            } catch (error) {
-                console.error('Error fetching piechart data:', error);
-                setData(null);
-                setLoading(false);
-            }
-        };
-    fetchData();
-    }, [endpoint, timeframe]);
+        const shownSliceSegment = sortedData.slice(0, segments-1);
+        const otherSliceSegment = sortedData.slice(segments-1);
+
+        let shownSliceData = [...shownSliceSegment];
+
+        if (otherSliceSegment.length > 0){
+            const otherTotal = otherSliceSegment.reduce(
+                (sum,item) => sum + item.value, 0
+            );
+
+            shownSliceData.push({
+                name: "Other",
+                value: otherTotal
+            });
+        }
+
+        return shownSliceData.map((item,index) => ({
+            ...item,
+            percentage: total > 0
+                ? Math.round(item.value / total * 100)
+                : 0,
+            color: COLOURS[index % COLOURS.length]
+        }));
+
+    }, [data, segments]);
 
     return (
         <Card
@@ -88,18 +76,18 @@ export default function PieChartCard({
                     </Text>
             </Stack>
             <Group wrap="nowrap">
-            {!loading && data && (
+            {!loading && data.length && (
                 <DonutChart
-                    data={data}
+                    data={processedData}
                     withTooltip
                     tooltipDataSource="segment"
                     size={size}
                     thickness={thickness}
                 />
             )}
-            {!loading && data && (
+            {!loading && data.length && (
                 <Stack spacing={8}>
-                    {data.map((item) => (
+                    {processedData.map((item) => (
                         <Group key={item.name} spacing={8} wrap="nowrap" align="center">
                             <Box
                                 style={{

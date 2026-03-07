@@ -119,28 +119,26 @@ class AggregateStatsView(APIView):
         })
 
 class TopicInterestView(APIView):
-    def get(self, request, timeframe):
+    def get(self, request):
         # TODO: Implement filtering via user company
-        today = timezone.now().date()
 
-        # We may need to change this depending on if we are using rolling months/years or calender months/years
-        if timeframe == "day":
-            start_date = today    
-        elif timeframe == "week":
-            start_date = today - timedelta(days=7)
-        elif timeframe == "month":
-            start_date = today - timedelta(days=30)
-        elif timeframe == "quarter":
-            start_date = today - timedelta(days=91)
-        elif timeframe == "year":
-            start_date = today - timedelta(days=365)
-        else:
-            return Response({'error': 'Invalid Timeframe'}, status=400)
+        start_iso = request.GET.get("start")
+        end_iso = request.GET.get("end")
+
+        if not start_iso or not end_iso:
+            return Response({"error": "start or end of timeframe required"}, status=400)
         
+        start_iso = start_iso.split("Z")[0]
+        end_iso = end_iso.split("Z")[0]
+
+        start_date = datetime.fromisoformat(start_iso)
+        end_date = datetime.fromisoformat(end_iso)
+
         data = {}
 
         posts = CommunityPost.objects.filter(
             created_at__date__gte = start_date,
+            created_at__date__lt = end_date,
         ).values("topic__name").annotate(count=Count("id"))
         for item in posts:
             topic = item["topic__name"]
@@ -148,6 +146,7 @@ class TopicInterestView(APIView):
 
         appointments = Appointment.objects.filter(
             scheduled_for__date__gte = start_date,
+            scheduled_for__date__lt = end_date,
         ).values("appointment_type").annotate(count=Count("id"))
         for item in appointments:
             topic = item["appointment_type"]
@@ -155,6 +154,7 @@ class TopicInterestView(APIView):
 
         courses = UserCourseEnrollment.objects.filter(
             enrolled_at__date__gte = start_date,
+            enrolled_at__date__lt = end_date,
         ).values("course__category").annotate(count=Count("id"))
         for item in courses:
             topic = item["course__category"]
@@ -162,6 +162,7 @@ class TopicInterestView(APIView):
 
         chats = AIChatSession.objects.filter(
             start_time__date__gte = start_date,
+            start_time__date__lt = end_date,
         ).values("detected_topic").annotate(count=Count("id"))
         for item in chats:
             topic = item["detected_topic"]

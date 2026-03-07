@@ -9,9 +9,14 @@ export const login = async (username, password) => {
     } catch (error) { throw error; }
 };
 
-export const getDataByTimeframe = async (endpoint, timeframe) => {
+export const getDataByInterval = async (endpoint, start, end) => {
     try {
-        const response = await axios.get(`${API_URL}/${endpoint}/${timeframe}`);
+        const response = await axios.get(`${API_URL}/${endpoint}`, {
+            params: {
+                start: start.toISOString(),
+                end: end.toISOString(),
+            },
+        });
         return response.data
     } catch (error) { throw error; }
 };
