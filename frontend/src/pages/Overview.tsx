@@ -4,6 +4,7 @@ import PieChart from "../components/PieChartCard/PieChartCard";
 import TimeSelectorNav from "../components/TimeSelectorNav/TimeSelectorNav";
 import PieChartCard from "../components/PieChartCard/PieChartCard";
 import type { TimeInterval } from "../components/TimeSelectorNav/types";
+import TrendingKeywordCard from "../components/TrendingKeywordCard/TrendingKeywordCard";
 
 const Overview = ({ filters = ["All", "Today", "Week", "Month"] }) => {
   const [activeFilter, setActiveFilter] = useState(filters[0]);
@@ -54,8 +55,10 @@ const Overview = ({ filters = ["All", "Today", "Week", "Month"] }) => {
       </div>
 
       {/* Keywords Section */}
-      <div className="keywords-section">
-        <div className="keywords-card">{/* Trending Keywords content */}</div>
+      <div className="keyword-burnout-grid">
+        <div className="keywords-section">
+            <TrendingKeywordCard title="Trending Keywords" />
+        </div>
       </div>
     </div>
   );

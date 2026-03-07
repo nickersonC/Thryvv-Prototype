@@ -3,6 +3,8 @@
     --color-primary: #6B9F5E;
     --color-primary-light: #8BC77D;
     --color-primary-dark: #5F891B;
+
+    --color-icon-green: #79E0C8;
     
     --color-bg-main: #FFF;
     --color-bg-card: #FFFFFF;
@@ -476,6 +478,29 @@ input {
     min-height: 450px;
 }
 
+.keyword-burnout-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: var(--spacing-lg);
+    padding: 0 var(--spacing-xl) var(--spacing-xl);
+}
+
+.keywords-card {
+    background: var(--color-bg-card);
+    border-radius: var(--radius);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-card);
+    min-height: 180px;
+    padding: 28px;
+    transition: all var(--transition-base);
+    max-width: 640px;
+}
+
+.keywords-card:hover {
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+}
+
 .card-header {
     margin-bottom: var(--spacing-lg);
 }
@@ -600,4 +625,173 @@ input {
 
 .sidebar-nav::-webkit-scrollbar-thumb:hover {
     background: var(--color-text-tertiary);
+}
+
+
+/* =====================================
+   CARD LAYOUTS
+   ===================================== */
+
+.aggregate-stats-card {
+    width: 100%;
+    border: 1px solid var(--color-border); 
+    border-radius: var(--radius);
+    background: var(--color-bg-card);
+}
+
+/* Icon container */
+.aggregate-stats-icon {
+    width: 56px !important;
+    height: 56px !important;
+    background: var(--color-icon-green) !important;
+    display: flex !important;
+    border-radius: 12px !important;
+    justify-content: center;
+    align-items: center;
+}
+
+.aggregate-stats-icon img {
+    width: 32px;
+    height: 32px;
+}
+
+/* Arrow + % change */
+.aggregate-stats-arrow {
+    width: 16px;
+    height: 16px;
+}
+
+.aggregate-stats-change {
+    font-size: 14px;
+}
+
+/* View Insights*/
+.aggregate-stats-link {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: none;
+    background: transparent !important;
+    padding: 8px 0 0 0;
+    font-size: 14px;
+    color: #6b7280;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.aggregate-stats-link:hover {
+    color: #374151;
+    background: transparent !important;
+}
+
+.aggregate-stats-card {
+    width: 100%;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+/* Header */
+.keywords-card__title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    font-family: var(--font);
+    color: var(--color-text-primary);
+    letter-spacing: -0.3px;
+    line-height: normal;
+}
+
+.keywords-card__subtitle {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--color-text-tertiary);
+    font-weight: 400;
+}
+
+.keywords-card__header {
+    margin-bottom: 20px;
+}
+
+/* Grid */
+.keywords-card__grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.keywords-card__row {
+    display: flex;
+    gap: 10px;
+}
+
+.keywords-card__row--last .keyword-item {
+    flex: 1 1 calc(50% - 8px);
+}
+
+.keywords-card__row--last .keyword-item__spacer {
+    flex: 1 1 calc(50% - 8px);
+}
+
+/* Keyword Item */
+.keyword-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    padding: 12px 18px;
+    flex: 1 1 calc(50% - 8px);
+    min-width: 160px;
+}
+
+.keyword-item__badge {
+    width: 36px;
+    height: 36px;
+    background: var(--color-icon-green);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 16px;
+    color: var(--color-bg-card);
+    flex-shrink: 0;
+}
+
+.keyword-item__label {
+    font-weight: 600;
+    font-size: 16px;
+    color: var(--color-text-primary);
+    flex: 1;
+}
+
+/* Loading */
+.keywords-card__loading {
+    color: #6b7280;
+    font-size: 14px;
+}
+
+/* Header */
+.chart-card__title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    font-family: var(--font);
+    color: var(--color-text-primary);
+    letter-spacing: -0.3px;
+    line-height: normal;
+}
+
+.chart-card__subtitle {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--color-text-tertiary);
+    font-weight: 400;
+}
+
+.chart-card__header {
+    margin-bottom: 20px;
 }

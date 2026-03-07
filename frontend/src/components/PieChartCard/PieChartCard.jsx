@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Card, Text, Stack, Group, Box } from "@mantine/core";
 import { DonutChart } from "@mantine/charts";
 import { getDataByTimeframe } from "../../services/api";
+import "../../App.css";
 
 const COLOURS = ['#6dcdb3', '#a78ac9', '#8a86e1', '#f3a161', '#e76e51', '#e65889', '#457b9d', '#d1d1d1'];
 
@@ -18,7 +19,7 @@ const TEMP_DATA = [ {name: "Deadlines", value: 2},
 
 export default function PieChartCard({
     title = 'Topic Interest Snapshot',
-    subtitle = 'Aggregated from Community, AI Chat, Consultations, and Courses',
+    subtitle = 'Aggregated from Community, Consultations, and Courses',
     timeframe = 'day',
     endpoint = 'topics',
     size = 260,
@@ -74,19 +75,14 @@ export default function PieChartCard({
         withBorder
         padding="lg"
         radius="md"
-        className="pie-chart-card"
+        className="chart-card"
         shadow="xs"
         >
-            <Stack gap="xs" mb="md">
-                {title && (
-                    <Text fw={600} size="md">
-                        {title}
-                    </Text>
-                )}
-                    <Text fw={300} size="sm" c="dimmed">
-                        {subtitle}
-                    </Text>
-            </Stack>
+        <div className="chart-card__header">
+            <h2 className="chart-card__title">{title}</h2>
+            <p className="chart-card__subtitle">{subtitle}</p>
+        </div>
+        
             <Group wrap="nowrap">
             {!loading && data && (
                 <DonutChart
