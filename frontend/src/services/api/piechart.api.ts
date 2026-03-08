@@ -16,5 +16,6 @@ export const fetchPieChartData = async (
 ): Promise<PieChartData> => {
   //TODO
   //Actual fetch goes here
-  return MOCK_PIE_DATA;
+  const data = MOCK_PIE_DATA;
+  return data;
 };

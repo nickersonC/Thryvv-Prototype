@@ -14,5 +14,6 @@ export const fetchTrendingKeywordData = async (
 ): Promise<TrendingKeyword[]> => {
   //TODO
   //Actual fetch goes here
-  return MOCK_TRENDING_KEYWORDS;
+  const data = MOCK_TRENDING_KEYWORDS;
+  return data;
 };

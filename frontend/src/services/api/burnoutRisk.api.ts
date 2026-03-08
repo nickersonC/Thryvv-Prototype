@@ -33,5 +33,6 @@ export const fetchBurnoutRiskData = async (
 ): Promise<BurnoutRiskData> => {
   //TODO
   //Actual fetch goes here
-  return MOCK_BURNOUT;
+  const data = MOCK_BURNOUT;
+  return data;
 };

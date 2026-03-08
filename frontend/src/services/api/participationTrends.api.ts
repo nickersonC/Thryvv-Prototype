@@ -47,5 +47,6 @@ export const fetchParticipationTrendsData = async (
 ): Promise<ParticipationTrendsData> => {
   //TODO
   //Actual fetch goes here
-  return MOCK_PARTICIPATION;
+  const data = MOCK_PARTICIPATION;
+  return data;
 };
