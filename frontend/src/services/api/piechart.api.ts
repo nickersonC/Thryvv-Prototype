@@ -1,16 +1,11 @@
 import { TimeInterval } from "../../types/timeInterval";
-import { PieChartData } from "../../types/piechart";
+import { PieChartData, PieSlice } from "../../types/piechart";
 import { requestJson } from "./client.api";
-
-type PieApiRow = {
-  name: string;
-  value: number;
-};
 
 export const fetchPieChartData = async (
   range: TimeInterval,
 ): Promise<PieChartData> => {
-  const data = await requestJson<PieApiRow[]>("/topics", {
+  const data = await requestJson<PieSlice[]>("/topics", {
     authRequired: false,
     params: {
       start: range.start.toISOString(),

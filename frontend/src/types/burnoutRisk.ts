@@ -20,3 +20,9 @@ export type BurnoutRiskData = {
   segments: BurnoutSegment[];
   alertText?: string;
 };
+
+export type BurnoutRiskSummaryResponse = {
+  chart_data?: BurnoutRiskData["chartData"];
+  segments?: BurnoutRiskData["segments"];
+  alert_text?: string;
+};

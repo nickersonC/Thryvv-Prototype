@@ -1,11 +1,6 @@
 import { TimeInterval } from "../../types/timeInterval";
-import { TrendingKeyword } from "../../types/trendingKeyword";
+import { TopicRow, TrendingKeyword } from "../../types/trendingKeyword";
 import { requestJson } from "./client.api";
-
-type TopicRow = {
-  name: string;
-  value: number;
-};
 
 const getPreviousRange = (range: TimeInterval): TimeInterval => {
   const duration = range.end.getTime() - range.start.getTime();
