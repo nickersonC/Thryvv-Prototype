@@ -1,14 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { useTimeInterval } from "../../context/TimeInterval.context";
 import { fetchParticipationTrendsData } from "../api/participationTrends.api";
+import { useIntervalQuery } from "./useIntervalQuery";
 
-export const useParticipationTrendsQuery = () => {
-  const { timeInterval } = useTimeInterval();
-
-  return useQuery({
-    queryKey: ["participationTrends", timeInterval],
-    queryFn: () => fetchParticipationTrendsData(timeInterval),
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
-  });
-};
+export const useParticipationTrendsQuery = () =>
+  useIntervalQuery(["participationTrends"], fetchParticipationTrendsData);

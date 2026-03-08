@@ -5,3 +5,8 @@ export type TrendingKeyword = {
   keyword: string;
   trend: KeywordTrend;
 };
+
+export type TopicRow = {
+  name: string;
+  value: number;
+};

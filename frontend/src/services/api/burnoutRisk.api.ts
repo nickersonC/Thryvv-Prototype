@@ -1,12 +1,9 @@
 import { TimeInterval } from "../../types/timeInterval";
-import { BurnoutRiskData } from "../../types/burnoutRisk";
+import {
+  BurnoutRiskData,
+  BurnoutRiskSummaryResponse,
+} from "../../types/burnoutRisk";
 import { requestJson } from "./client.api";
-
-type BurnoutRiskSummaryResponse = {
-  chart_data?: BurnoutRiskData["chartData"];
-  segments?: BurnoutRiskData["segments"];
-  alert_text?: string;
-};
 
 const toISODate = (date: Date) => date.toISOString().split("T")[0];
 

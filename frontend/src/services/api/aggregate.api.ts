@@ -1,30 +1,33 @@
 import { TimeInterval } from "../../types/timeInterval";
-import { AggregateData } from "../../types/aggregate";
+import { AggregateData, AggregateMetricKey } from "../../types/aggregate";
 import { requestJson } from "./client.api";
 
 const toISODate = (date: Date) => date.toISOString().split("T")[0];
 
+// Strategy for fetching aggregate metrics: metric key + title are passed in, so a single function can handle the request logic for all aggregate cards
+// - Why used: allows one fetch flow to support multiple dashboard cards that follow the same pattern of aggregate metrics, reduces boilerplate
+// - Extensibility?maintainability: adding a new aggregate card usually means adding a new metric key and small wrapper, instead of duplicating the request logic
 const fetchAggregateMetric = async (
   range: TimeInterval,
-  metric: string,
+  metric: AggregateMetricKey,
   title: string,
 ): Promise<AggregateData> => {
   const inclusiveEnd = new Date(range.end);
   inclusiveEnd.setDate(inclusiveEnd.getDate() - 1);
 
-  const data = await requestJson<{ value?: number | null; change?: number | null }>(
-    "/aggregate-stats/",
-    {
-      authRequired: false,
-      includeAuthHeader: true,
-      params: {
-        start_date: toISODate(range.start),
-        end_date: toISODate(inclusiveEnd),
-        granularity: range.granularity,
-        metric,
-      },
+  const data = await requestJson<{
+    value?: number | null;
+    change?: number | null;
+  }>("/aggregate-stats/", {
+    authRequired: false,
+    includeAuthHeader: true,
+    params: {
+      start_date: toISODate(range.start),
+      end_date: toISODate(inclusiveEnd),
+      granularity: range.granularity,
+      metric,
     },
-  ).catch((error: Error) => {
+  }).catch((error: Error) => {
     throw new Error(error.message || `Failed to fetch ${metric}`);
   });
 
@@ -35,7 +38,9 @@ const fetchAggregateMetric = async (
   };
 };
 
-export const fetchEngagementScore = (range: TimeInterval): Promise<AggregateData> =>
+export const fetchEngagementScore = (
+  range: TimeInterval,
+): Promise<AggregateData> =>
   fetchAggregateMetric(range, "engagement_score", "Engagement Score");
 
 export const fetchMoodScore = (range: TimeInterval): Promise<AggregateData> =>
@@ -44,13 +49,15 @@ export const fetchMoodScore = (range: TimeInterval): Promise<AggregateData> =>
 export const fetchActiveUsers = (range: TimeInterval): Promise<AggregateData> =>
   fetchAggregateMetric(range, "active_users", "Active Users");
 
-export const fetchCourseCompletionScore = (range: TimeInterval): Promise<AggregateData> =>
+export const fetchCourseCompletionScore = (
+  range: TimeInterval,
+): Promise<AggregateData> =>
   fetchAggregateMetric(range, "course_completion", "Course Completion Score");
 
 export const fetchBPSScore = async (
   range: TimeInterval,
 ): Promise<AggregateData> => {
-  return fetchAggregateMetric(range, "response_count", "BPS Score");
+  return fetchAggregateMetric(range, "engagement_score", "BPS Score");
 };
 
 export const fetchStepsScore = async (
@@ -58,4 +65,3 @@ export const fetchStepsScore = async (
 ): Promise<AggregateData> => {
   return fetchAggregateMetric(range, "steps_count", "Steps Score");
 };
-

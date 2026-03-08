@@ -1,28 +1,16 @@
 import { requestJson } from "./client.api";
-
-type CompanyRow = {
-  id: number;
-  name: string;
-};
-
-type CompanyListResponse = CompanyRow[] | { results?: CompanyRow[] };
-
-export type CompanyOption = {
-  id: number;
-  name: string;
-};
-
-export type CompanyAuthResponse = {
-  token: string;
-  company_id: number;
-  company_name: string;
-};
+import {
+  CompanyAuthResponse,
+  CompanyListResponse,
+  CompanyOption,
+  LoginResponse,
+} from "../../types/auth";
 
 export const loginWithCredentials = async (
   username: string,
   password: string,
-): Promise<{ token: string; user_id: number }> => {
-  return requestJson<{ token: string; user_id: number }>("/login/", {
+): Promise<LoginResponse> => {
+  return requestJson<LoginResponse>("/login/", {
     method: "POST",
     body: { username, password },
     authRequired: false,
@@ -43,9 +31,12 @@ export const getCompanyOptions = async (): Promise<CompanyOption[]> => {
 export const generateTokenForCompany = async (
   companyId: number | string,
 ): Promise<CompanyAuthResponse> => {
-  return requestJson<CompanyAuthResponse>(`/companies/${companyId}/generate_token/`, {
-    method: "POST",
-    authRequired: false,
-    redirectOnAuthError: false,
-  });
+  return requestJson<CompanyAuthResponse>(
+    `/companies/${companyId}/generate_token/`,
+    {
+      method: "POST",
+      authRequired: false,
+      redirectOnAuthError: false,
+    },
+  );
 };
