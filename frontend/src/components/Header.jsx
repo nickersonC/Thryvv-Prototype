@@ -1,18 +1,54 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import helpIcon from "../assets/vectors/help.svg";
 import pulseIcon from "../assets/vectors/pulse.svg";
 import settingsIcon from "../assets/vectors/settings.svg";
+import { clearAuthSession } from '../services/api/client.api';
 
-export default function Header() {
+export default function Header({ onMenuClick }) {
+  const navigate = useNavigate();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setSettingsOpen(false);
+      }
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setSettingsOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  const handleLogout = () => {
+    clearAuthSession();
+    setSettingsOpen(false);
+    navigate('/login', { replace: true });
+  };
   return (
     <header className="header">
       <div className="header-left">
+        <button className="hamburger-btn" onClick={onMenuClick}>
+          <span /><span /><span />
+        </button>
         <button className="back-button">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor">
             <path d="M12 4L6 10l6 6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </button>
-        <h1 className="page-title">Dashboard</h1>
+        <h1 className="top-title">Dashboard</h1>
       </div>
       
       <div className="header-center">
@@ -37,9 +73,30 @@ export default function Header() {
           <img src={pulseIcon} alt="Activity" width="20" height="20" />
         </button>
         
-        <button className="icon-button">
-          <img src={settingsIcon} alt="Settings" width="20" height="20" />
-        </button>
+        <div className="settings-menu" ref={menuRef}>
+          <button
+            className="icon-button"
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={settingsOpen}
+            onClick={() => setSettingsOpen((prev) => !prev)}
+          >
+            <img src={settingsIcon} alt="Settings" width="20" height="20" />
+          </button>
+
+          {settingsOpen ? (
+            <div className="settings-dropdown" role="menu">
+              <button
+                type="button"
+                className="settings-dropdown-item"
+                role="menuitem"
+                onClick={handleLogout}
+              >
+                Logout
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
     </header>
   );
