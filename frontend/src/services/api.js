@@ -21,7 +21,7 @@ export const getDataByTimeframe = async (endpoint, timeframe) => {
  *
  * The backend receives:
  *   - start_date:  ISO date string (inclusive), derived from interval.start
- *   - end_date:    ISO date string (inclusive), derived from interval.end - 1 day
+ *   - end_date:    ISO date string (inclusive after derived), derived from interval.end - 1 day
  *                  (interval.end is exclusive per TimeSelectorNav contract)
  *   - granularity: 'week' | 'month' | 'year' — drives the comparison period
  *   - metric:      the metric column to aggregate, e.g. 'engagement_score',
@@ -31,7 +31,6 @@ export const getDataByTimeframe = async (endpoint, timeframe) => {
  * @returns {Promise<{ value: number|null, change: number|null, granularity: string, start_date: string, end_date: string }>}
  */
 export const fetchAggregateStatsByInterval = async (interval, metric = 'engagement_score') => {
-    // interval.end is exclusive, so subtract one day to get the inclusive end date
     const exclusiveEnd = new Date(interval.end);
     const inclusiveEnd = new Date(exclusiveEnd);
     inclusiveEnd.setDate(inclusiveEnd.getDate() - 1);

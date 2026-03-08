@@ -31,10 +31,8 @@ from analytics.models import (
     Course, UserCourseEnrollment,
 )
 
-
-# ---------------------------------------------------------------------------
 # Seed helpers
-# ---------------------------------------------------------------------------
+
 
 def fill_metric(company, start, end, engagement, sentiment=0.5):
     d = start

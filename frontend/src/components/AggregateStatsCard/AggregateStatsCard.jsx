@@ -13,9 +13,6 @@ import "./AggregateStatsCard.css";
  *   title    {string}       — Card label shown above the value.
  *   interval {TimeInterval} — Emitted by TimeSelectorNav; drives the fetch.
  *   metric   {string}       — Backend metric key. Default: 'engagement_score'.
- *
- * All data fetching is done here via fetchEngagementRate() from api.js so the
- * component itself stays free of raw HTTP logic.
  */
 export default function AggregateStatsCard({
     title = 'ENGAGEMENT RATE',
@@ -30,7 +27,6 @@ export default function AggregateStatsCard({
     });
 
     useEffect(() => {
-        // Don't attempt a fetch until the parent has provided an interval
         if (!interval) return;
 
         let cancelled = false;
@@ -64,12 +60,8 @@ export default function AggregateStatsCard({
 
         load();
 
-        // Cancel stale requests when interval/metric change before fetch resolves
         return () => { cancelled = true; };
     }, [interval, metric]);
-
-    const isPositive = (data.change ?? 0) >= 0;
-    const changeColor = isPositive ? '#22c55e' : '#ef4444';
 
     return (
         <Card
@@ -112,23 +104,30 @@ export default function AggregateStatsCard({
                     <Text c="dimmed" size="sm">Loading...</Text>
                 ) : data.change !== null ? (
                     <>
-                        <svg
-                            className="aggregate-stats-arrow"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke={changeColor}
-                            strokeWidth={2.5}
-                            style={{
-                                transform: isPositive ? 'none' : 'rotate(180deg) scaleX(-1)',
-                                transition: 'transform 0.2s',
-                            }}
-                        >
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                        </svg>
-
-                        <Text fw={600} className="aggregate-stats-change" style={{ color: changeColor }}>
-                            {isPositive ? '+' : ''}{data.change}%
-                        </Text>
+                        {(() => {
+                            const isPositive = data.change >= 0;
+                            const changeColor = isPositive ? '#22c55e' : '#ef4444';
+                            return (
+                                <>
+                                    <svg
+                                        className="aggregate-stats-arrow"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke={changeColor}
+                                        strokeWidth={2.5}
+                                        style={{
+                                            transform: isPositive ? 'none' : 'rotate(180deg) scaleX(-1)',
+                                            transition: 'transform 0.2s',
+                                        }}
+                                    >
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                                    </svg>
+                                    <Text fw={600} className="aggregate-stats-change" style={{ color: changeColor }}>
+                                        {isPositive ? '+' : ''}{data.change}%
+                                    </Text>
+                                </>
+                            );
+                        })()}
                     </>
                 ) : (
                     <Text c="dimmed" size="sm">No comparison data</Text>
