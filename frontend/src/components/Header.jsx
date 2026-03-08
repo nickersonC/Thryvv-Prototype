@@ -1,9 +1,44 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import helpIcon from "../assets/vectors/help.svg";
 import pulseIcon from "../assets/vectors/pulse.svg";
 import settingsIcon from "../assets/vectors/settings.svg";
 
 export default function Header({ onMenuClick }) {
+  const navigate = useNavigate();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setSettingsOpen(false);
+      }
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setSettingsOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('companyId');
+    localStorage.removeItem('companyName');
+    setSettingsOpen(false);
+    navigate('/login', { replace: true });
+  };
+
   return (
     <header className="header">
       <div className="header-left">
@@ -40,9 +75,30 @@ export default function Header({ onMenuClick }) {
           <img src={pulseIcon} alt="Activity" width="20" height="20" />
         </button>
         
-        <button className="icon-button">
-          <img src={settingsIcon} alt="Settings" width="20" height="20" />
-        </button>
+        <div className="settings-menu" ref={menuRef}>
+          <button
+            className="icon-button"
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={settingsOpen}
+            onClick={() => setSettingsOpen((prev) => !prev)}
+          >
+            <img src={settingsIcon} alt="Settings" width="20" height="20" />
+          </button>
+
+          {settingsOpen ? (
+            <div className="settings-dropdown" role="menu">
+              <button
+                type="button"
+                className="settings-dropdown-item"
+                role="menuitem"
+                onClick={handleLogout}
+              >
+                Logout
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
     </header>
   );

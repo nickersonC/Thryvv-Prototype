@@ -424,6 +424,39 @@ input {
     opacity: 1;
 }
 
+.settings-menu {
+    position: relative;
+}
+
+.settings-dropdown {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    min-width: 150px;
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    box-shadow: var(--shadow-md);
+    padding: 6px;
+    z-index: 80;
+}
+
+.settings-dropdown-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 9px 10px;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-text-primary);
+    font-size: 0.9rem;
+}
+
+.settings-dropdown-item:hover {
+    background: var(--color-bg-hover);
+}
+
 /* =====================================
    PAGE TITLE SECTION
    ===================================== */
