@@ -1,6 +1,11 @@
 import axios from 'axios';
 const API_URL = 'http://127.0.0.1:8000/api';
 
+const getAuthHeaders = () => {
+    const token = localStorage.getItem('token');
+    return token ? { Authorization: `Token ${token}` } : {};
+};
+
 export const login = async (username, password) => {
     try {
         const response = await axios.post(`${API_URL}/login/`, { username, password });
@@ -16,25 +21,23 @@ export const getDataByInterval = async (endpoint, interval) => {
                 start: interval.start.toISOString(),
                 end: interval.end.toISOString(),
             },
+            headers: getAuthHeaders(),
         });
         return response.data
     } catch (error) { throw error; }
 };
 
-/**
- * Fetches an aggregate metric for a given TimeInterval emitted by TimeSelectorNav.
- *
- * The backend receives:
- *   - start_date:  ISO date string (inclusive), derived from interval.start
- *   - end_date:    ISO date string (inclusive after derived), derived from interval.end - 1 day
- *                  (interval.end is exclusive per TimeSelectorNav contract)
- *   - granularity: 'week' | 'month' | 'year' — drives the comparison period
- *   - metric:      the metric column to aggregate, e.g. 'engagement_score',
- *                  'sentiment_score'. The backend queries Avg(metric) so the
- *                  returned value/change correspond to whichever metric is passed.
- *
- * @returns {Promise<{ value: number|null, change: number|null, granularity: string, start_date: string, end_date: string }>}
- */
+export const getCompanyOptions = async () => {
+    const response = await axios.get(`${API_URL}/companies/`);
+    const payload = response.data;
+    const rows = Array.isArray(payload) ? payload : (payload.results || []);
+    return rows.map((row) => ({ id: row.id, name: row.name }));
+};
+
+export const generateTokenForCompany = async (companyId) => {
+    const response = await axios.post(`${API_URL}/companies/${companyId}/generate_token/`);
+    return response.data;
+};
 export const fetchAggregateStatsByInterval = async (interval, metric = 'engagement_score') => {
     const exclusiveEnd = new Date(interval.end);
     const inclusiveEnd = new Date(exclusiveEnd);

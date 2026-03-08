@@ -15,12 +15,34 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path
-from analytics.views import LoginView, AggregateStatsView, TopicInterestView
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from analytics.views import (
+    LoginView,
+    AggregateStatsView,
+    TopicInterestView,
+    EmotionViewSet,
+    CompanyViewSet,
+    BaselineCheckInViewSet,
+    UserProfileViewSet,
+    DailyAggregateViewSet,
+    BurnoutRiskLevelViewSet,
+    BurnoutAssessmentViewSet
+)
+
+router = DefaultRouter()
+router.register(r'emotions', EmotionViewSet, basename='emotion')
+router.register(r'companies', CompanyViewSet, basename='company')
+router.register(r'baseline-checkins', BaselineCheckInViewSet, basename='baseline-checkin')
+router.register(r'users', UserProfileViewSet, basename='user-profile')
+router.register(r'daily-aggregate', DailyAggregateViewSet, basename='daily-aggregate')
+router.register(r'burnout-risk-levels', BurnoutRiskLevelViewSet, basename='burnout-risk-level')
+router.register(r'burnout-assessments', BurnoutAssessmentViewSet, basename='burnout-assessment')
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/login/', LoginView.as_view(), name='login'),
     path('api/aggregate-stats/', AggregateStatsView.as_view(), name='aggregate-stats'),
-    path('api/topics', TopicInterestView.as_view(), name='topics-data')
+    path('api/', include(router.urls)),
+    path('api/topics', TopicInterestView.as_view(), name='topics-data'),
 ]

@@ -4,7 +4,7 @@
 
 The Thryvv Asministrative Dashboard provides the high-value organizational insight layer for the Thryvv wellness platform. It is designed to provide HR Directors and Associates with aggregated, anonymized insights into employee sentiment and engagement, supporting data driven decision making while strictly adhering to "POPI-first" privacy constraints.
 
-This repository contains the technical infrastructure required to prototype and evolve this insight layer. Utilizing sample and mocked data, the project focuses on: 
+This repository contains the technical infrastructure required to prototype and evolve this insight layer. Utilizing sample and mocked data, the project focuses on:
 
 1. Defining a data model for anonymized wellness engagment which factors in engagement frequency, prompt or programme completion, dominant themes (e.g. stress, motivation), and returns behavior overtime.
 
@@ -123,40 +123,15 @@ DEBUG=True
 
 > **Security Note:** In production, use a strong, randomly generated `SECRET_KEY` and set `DEBUG=False`.
 
-#### Apply database migrations
+#### Initialize the database
 
-Apply the data models to your PostgreSQL database:
+Set up your database schema by running Django migrations:
 
 ```bash
-python manage.py makemigrations
 python manage.py migrate
 ```
 
-#### Set up database schema (Optional)
-
-If you need to manually set up the database schema using SQL, run the setup script:
-
-```bash
-# Connect to PostgreSQL and run the setup script
-psql -U thryvv_admin -d thryvv_db -f analytics/setuptable.sql
-```
-
-**Note:** This step is optional if you've already run `python manage.py migrate`, as Django migrations create the tables automatically.
-
-#### Populate database with mock data
-
-To generate sample data for testing and development:
-
-```bash
-python analytics/populate_table.py
-```
-
-This script will:
-- Create sample companies, users, and wellness metrics
-- Generate mock engagement data across various categories (activities, habits, courses, events, etc.)
-- Populate the database with realistic test data for dashboard visualization
-
-**Note:** Ensure your virtual environment is activated and the database is properly configured before running this script.
+This will create all necessary tables in PostgreSQL and set up relationships and constraints.
 
 #### Create admin user
 
@@ -177,6 +152,59 @@ python manage.py runserver
 ```
 
 Backend is now active at **http://127.0.0.1:8000/**
+
+#### Optional: Populate database with mock data
+
+To generate sample data for testing and development:
+
+```bash
+python analytics/populate_table.py
+```
+
+The populator now supports CLI options for larger and reproducible datasets:
+
+```bash
+python analytics/populate_table.py --help
+```
+
+Available options:
+
+- `--days` Number of days of historical data to generate (default: `730`)
+- `--users-per-company` Number of users created per company (default: `28`)
+- `--seed` Random seed for deterministic generation (default: `42`)
+- `--reset` Deletes existing analytics demo data before seeding
+
+Example commands:
+
+```bash
+# Default: 2 years of data, multi-company, deterministic seed
+python analytics/populate_table.py
+
+# Fresh reseed with heavier volume
+python analytics/populate_table.py --reset --days 730 --users-per-company 35
+
+# Shorter dataset for quick local testing
+python analytics/populate_table.py --days 120 --users-per-company 12 --seed 7
+```
+
+This script will:
+
+- Create multiple companies and users with different organizational profiles
+- Generate logical behavioral data (check-ins, activity, sentiment, burnout, community, events)
+- Span the generated timeline across the configured historical window (default: 2 years)
+- Populate dashboard-friendly aggregates for analytics visualization
+
+**Note:** Run this after `python manage.py migrate` to ensure the schema is ready. The virtual environment must be activated.
+
+#### Refresh materialized views (Optional - Dashboard Performance)
+
+For analytics dashboards with large datasets, refresh materialized views to optimize query performance:
+
+```bash
+python manage.py refresh_materialized_views
+```
+
+This command is optional for development but recommended for production environments using cached aggregates. Can be scheduled daily via cron for automatic updates.
 
 ### Phase 3: Frontend Setup (React)
 
@@ -310,7 +338,6 @@ This project uses a decoupled MVC pattern:
 
 To ensure a consistent, scalable, and high-quality development workflow, all contributers should adhere to the following guidelines.
 
-
 ### 1. Workflow
 
 All work must originate from a user story within Jira.
@@ -329,32 +356,32 @@ We use **Git Flow** for all sprints **after the initial setup**.
 
 ### Primary Branches
 
-- `main` — Production-ready code  
+- `main` — Production-ready code
 - `sprintX` — The development for the current sprint number X
 
 ### Supporting Branches
 
-- `feature/<ticket-number>-short-description`  
-- `bugfix/<ticket-number>-short-description`  
-- `release/<version>`  
+- `feature/<ticket-number>-short-description`
+- `bugfix/<ticket-number>-short-description`
+- `release/<version>`
 
 ### Branching Rules
 
-1. Create new branches **from `sprintX`**.  
-2. Always include the **ticket number** in branch names.  
-3. Commit frequently with clear, descriptive messages.  
-4. Open a **Pull Request (PR)** into `sprintX` when work is complete.  
-5. All PRs into sprintX must receive **at least two reviewer approval**.  
+1. Create new branches **from `sprintX`**.
+2. Always include the **ticket number** in branch names.
+3. Commit frequently with clear, descriptive messages.
+4. Open a **Pull Request (PR)** into `sprintX` when work is complete.
+5. All PRs into sprintX must receive **at least two reviewer approval**.
 6. During a release cycle, `sprintX` merges into `main` following Git Flow conventions.
 
 ## 3. Pull Request Requirements
 
 Each PR must include:
 
-- A description or link to the corresponding Jira issue/story  
-- A summary of changes  
-- Step-by-step testing instructions if nessasary 
-- Screenshots or recordings for UI-related changes if significant  
+- A description or link to the corresponding Jira issue/story
+- A summary of changes
+- Step-by-step testing instructions if nessasary
+- Screenshots or recordings for UI-related changes if significant
 - Notes on database significant changes such as new relations or removing old relations
 
 ### General
