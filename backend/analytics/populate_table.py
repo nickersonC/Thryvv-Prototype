@@ -126,6 +126,13 @@ def trend_signals(day, start_day, stress_bias=0.0):
     }
 
 
+def add_one_month(input_date):
+    """Return the first day of the next month for a date object."""
+    if input_date.month == 12:
+        return date(input_date.year + 1, 1, 1)
+    return date(input_date.year, input_date.month + 1, 1)
+
+
 def seed_reference_data():
     print("[1/6] Seeding reference data (emotions, burnout levels)...", flush=True)
     emotions = [
@@ -314,6 +321,7 @@ def seed_static_entities(users, days):
         # Habit completions for last 20 weeks.
         user_habits = UserHabit.objects.filter(user=user)
         for uh in user_habits:
+            completion_rows = []
             for w in range(total_weeks - 20, total_weeks):
                 if w < 0:
                     continue
@@ -323,11 +331,19 @@ def seed_static_entities(users, days):
                     if c_day > date.today():
                         break
                     if random.random() < 0.68:
-                        HabitCompletion.objects.get_or_create(
-                            user_habit=uh,
-                            completion_date=c_day,
-                            defaults={"status": random.choice(["Completed", "Completed", "Skipped"])},
+                        completion_rows.append(
+                            HabitCompletion(
+                                user_habit=uh,
+                                completion_date=c_day,
+                                status=random.choice(["Completed", "Completed", "Skipped"]),
+                            )
                         )
+
+            if completion_rows:
+                HabitCompletion.objects.bulk_create(
+                    completion_rows,
+                    ignore_conflicts=True,
+                )
 
 
 def generate_longitudinal_data(users, days):
@@ -618,6 +634,143 @@ def generate_longitudinal_data(users, days):
     }
 
 
+def ensure_monthly_coverage(users, companies_with_profiles, days):
+    """Backfill minimum per-month activity so slicers always show meaningful data."""
+    print("[5.5/6] Ensuring monthly coverage for posts, enrollments, and burnout...", flush=True)
+
+    users_by_company = defaultdict(list)
+    for user, _profile in users:
+        users_by_company[user.company_id].append(user)
+
+    topics = list(ContentTopic.objects.all())
+    courses = list(Course.objects.all())
+    risk_low = BurnoutRiskLevel.objects.get(id=1)
+    risk_medium = BurnoutRiskLevel.objects.get(id=2)
+    risk_high = BurnoutRiskLevel.objects.get(id=3)
+
+    start_day = date.today() - timedelta(days=days - 1)
+    cursor = start_day.replace(day=1)
+    stop = date.today().replace(day=1)
+
+    while cursor <= stop:
+        month_start = cursor
+        month_end = add_one_month(cursor) - timedelta(days=1)
+        if month_end > date.today():
+            month_end = date.today()
+
+        for company, _profile in companies_with_profiles:
+            company_users = users_by_company.get(company.id, [])
+            if not company_users:
+                continue
+
+            # Community posts floor.
+            post_count = CommunityPost.objects.filter(
+                user__company=company,
+                created_at__date__gte=month_start,
+                created_at__date__lte=month_end,
+            ).count()
+            min_posts = 6
+            missing_posts = max(0, min_posts - post_count)
+            for _ in range(missing_posts):
+                author = random.choice(company_users)
+                post_day = month_start + timedelta(
+                    days=random.randint(0, max(0, (month_end - month_start).days)),
+                )
+                topic = random.choice(topics) if topics else None
+                post = CommunityPost.objects.create(
+                    user=author,
+                    topic=topic,
+                    title=f"{(topic.name if topic else 'Wellness')} monthly check-in",
+                    body="Monthly reflection and community update.",
+                    post_type=random.choice(POST_TYPES),
+                )
+                CommunityPost.objects.filter(pk=post.pk).update(
+                    created_at=timezone.make_aware(datetime.combine(post_day, time(12, 0, 0))),
+                )
+
+            # Enrollment + completion floor to avoid 0% slices.
+            enrollment_count = UserCourseEnrollment.objects.filter(
+                user__company=company,
+                enrolled_at__date__gte=month_start,
+                enrolled_at__date__lte=month_end,
+            ).count()
+            min_enrollments = 5
+            missing_enrollments = max(0, min_enrollments - enrollment_count)
+
+            # Keep at least some completed statuses per month.
+            completed_count = UserCourseEnrollment.objects.filter(
+                user__company=company,
+                enrolled_at__date__gte=month_start,
+                enrolled_at__date__lte=month_end,
+                status='Completed',
+            ).count()
+            min_completed = 2
+
+            for idx in range(missing_enrollments):
+                learner = random.choice(company_users)
+                course = random.choice(courses)
+                enroll_day = month_start + timedelta(
+                    days=random.randint(0, max(0, (month_end - month_start).days)),
+                )
+
+                should_complete = idx < max(0, min_completed - completed_count)
+                if not should_complete:
+                    should_complete = random.random() < 0.55
+
+                status = 'Completed' if should_complete else 'In Progress'
+                progress = 100 if should_complete else random.randint(35, 92)
+
+                enrollment = UserCourseEnrollment.objects.create(
+                    user=learner,
+                    course=course,
+                    progress_percent=progress,
+                    status=status,
+                )
+
+                completed_at = None
+                if should_complete:
+                    completion_day = enroll_day + timedelta(days=random.randint(3, 28))
+                    if completion_day > date.today():
+                        completion_day = date.today()
+                    completed_at = timezone.make_aware(
+                        datetime.combine(completion_day, time(18, 0, 0)),
+                    )
+
+                UserCourseEnrollment.objects.filter(pk=enrollment.pk).update(
+                    enrolled_at=timezone.make_aware(datetime.combine(enroll_day, time(9, 0, 0))),
+                    completed_at=completed_at,
+                )
+
+            # Burnout assessment floor.
+            burnout_count = BurnoutAssessment.objects.filter(
+                user__company=company,
+                assessed_at__date__gte=month_start,
+                assessed_at__date__lte=month_end,
+            ).count()
+            min_burnout = 5
+            missing_burnout = max(0, min_burnout - burnout_count)
+            for _ in range(missing_burnout):
+                subject = random.choice(company_users)
+                assess_day = month_start + timedelta(
+                    days=random.randint(0, max(0, (month_end - month_start).days)),
+                )
+                risk = random.choices(
+                    [risk_low, risk_medium, risk_high],
+                    weights=[0.45, 0.4, 0.15],
+                    k=1,
+                )[0]
+                BurnoutAssessment.objects.create(
+                    user=subject,
+                    assessed_at=timezone.make_aware(datetime.combine(assess_day, time(15, 0, 0))),
+                    risk_level=risk,
+                    assessment_source='ai_generated',
+                    confidence_score=round(random.uniform(0.68, 0.95), 2),
+                    notes='Coverage backfill entry for stable trend visibility.',
+                )
+
+        cursor = add_one_month(cursor)
+
+
 def build_daily_aggregates(companies_with_profiles, days):
     print("[6/6] Building daily aggregate metrics...", flush=True)
     start_day = date.today() - timedelta(days=days - 1)
@@ -729,6 +882,7 @@ def populate():
 
     seed_static_entities(users, args.days)
     counters = generate_longitudinal_data(users, args.days)
+    ensure_monthly_coverage(users, companies_with_profiles, args.days)
     build_daily_aggregates(companies_with_profiles, args.days)
 
     print("Population complete.")
