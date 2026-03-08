@@ -12,6 +12,10 @@ import {
   useMoodQuery,
   useStepsQuery,
 } from "../../services/queries/aggregate.query";
+import { useTopicInterestQuery } from "../../services/queries/piechart.query";
+import { useTrendingKeywordQuery } from "../../services/queries/trendingKeyword.query";
+import { useParticipationTrendsQuery } from "../../services/queries/participationTrends.query";
+import { useBurnoutRiskQuery } from "../../services/queries/burnoutRisk.query";
 
 interface DashboardProps {
   title?: string;
@@ -29,6 +33,14 @@ const Dashboard = ({
   const { data: stepsData, isLoading: stepsLoading } = useStepsQuery();
   const { data: courseCompletionData, isLoading: courseCompletionLoading } =
     useCourseCompletionQuery();
+  const { data: topicInterestData, isLoading: topicInterestLoading } =
+    useTopicInterestQuery();
+  const { data: trendingKeywordsData, isLoading: trendingKeywordsLoading } =
+    useTrendingKeywordQuery();
+  const { data: participationData, isLoading: participationLoading } =
+    useParticipationTrendsQuery();
+  const { data: burnoutRiskData, isLoading: burnoutRiskLoading } =
+    useBurnoutRiskQuery();
 
   const minSelectableDate = useMemo(() => new Date(2016, 0, 1), []);
   const maxSelectableDate = useMemo(() => new Date(), []);
@@ -79,17 +91,37 @@ const Dashboard = ({
 
       {/* Charts Grid */}
       <div className="charts-grid">
-        <LineChartCard title="Participation Trends" />
-        <PieChartCard title="Topic Interest Snapshot" />
+        <LineChartCard
+          title="Participation Trends"
+          chartData={participationData?.chartData ?? []}
+          segments={participationData?.segments ?? []}
+          alertText={participationData?.alertText}
+          loading={participationLoading}
+        />
+        <PieChartCard
+          title="Topic Interest Snapshot"
+          data={topicInterestData ?? []}
+          loading={topicInterestLoading}
+        />
       </div>
 
       {/* Keywords Section */}
       <div className="keyword-burnout-grid">
         <div className="keywords-section">
-          <TrendingKeywordCard title="Trending Keywords" />
+          <TrendingKeywordCard
+            title="Trending Keywords"
+            keywords={trendingKeywordsData ?? []}
+            loading={trendingKeywordsLoading}
+          />
         </div>
         <div className="burnout-section">
-          <BurnoutRiskCard title="Burnout Risk" />
+          <BurnoutRiskCard
+            title="Burnout Risk"
+            chartData={burnoutRiskData?.chartData ?? []}
+            segments={burnoutRiskData?.segments ?? []}
+            alertText={burnoutRiskData?.alertText}
+            loading={burnoutRiskLoading}
+          />
         </div>
       </div>
     </div>

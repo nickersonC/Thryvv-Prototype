@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Card, Text, Stack, Group, Box } from "@mantine/core";
 import { DonutChart } from "@mantine/charts";
 import "../../App.css";
+import { PieSlice } from "../../types/piechart";
 
 const COLOURS = [
   "#6dcdb3",
@@ -14,6 +15,21 @@ const COLOURS = [
   "#d1d1d1",
 ];
 
+type ProcessedPieSlice = PieSlice & {
+  percentage: number;
+  color: string;
+};
+
+type PieChartCardProps = {
+  title?: string;
+  subtitle?: string;
+  data?: PieSlice[];
+  size?: number;
+  thickness?: number;
+  segments?: number;
+  loading?: boolean;
+};
+
 export default function PieChartCard({
   title = "Topic Interest Snapshot",
   subtitle = "Aggregated from Community, Consultations, and Courses",
@@ -22,8 +38,8 @@ export default function PieChartCard({
   thickness = 45,
   segments = 8,
   loading = false,
-}) {
-  const processedData = useMemo(() => {
+}: PieChartCardProps) {
+  const processedData = useMemo<ProcessedPieSlice[]>(() => {
     if (!data.length) return [];
 
     const sortedData = [...data].sort((a, b) => b.value - a.value);
@@ -32,14 +48,13 @@ export default function PieChartCard({
     const shownSliceSegment = sortedData.slice(0, segments - 1);
     const otherSliceSegment = sortedData.slice(segments - 1);
 
-    let shownSliceData = [...shownSliceSegment];
+    const shownSliceData: PieSlice[] = [...shownSliceSegment];
 
     if (otherSliceSegment.length > 0) {
       const otherTotal = otherSliceSegment.reduce(
         (sum, item) => sum + item.value,
         0,
       );
-
       shownSliceData.push({
         name: "Other",
         value: otherTotal,
@@ -68,7 +83,6 @@ export default function PieChartCard({
         <p className="card-subtitle">{subtitle}</p>
       </div>
 
-      {/* No data state */}
       {!loading && !hasData && (
         <Box style={{ position: "relative", width: size, height: size }}>
           <svg
@@ -95,14 +109,15 @@ export default function PieChartCard({
               justifyContent: "center",
             }}
           >
-            <Text size="sm" c="dimmed">No data</Text>
+            <Text size="sm" c="dimmed">
+              No data
+            </Text>
           </Box>
         </Box>
       )}
 
-      
       <Group wrap="nowrap">
-        {!loading && data.length && (
+        {!loading && hasData && (
           <DonutChart
             data={processedData}
             withTooltip
@@ -111,10 +126,10 @@ export default function PieChartCard({
             thickness={thickness}
           />
         )}
-        {!loading && data.length && (
+        {!loading && hasData && (
           <Stack gap={8}>
             {processedData.map((item) => (
-              <Group key={item.name} spacing={8} wrap="nowrap" align="center">
+              <Group key={item.name} gap={8} wrap="nowrap" align="center">
                 <Box
                   style={{
                     width: 12,

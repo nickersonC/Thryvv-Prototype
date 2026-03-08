@@ -2,10 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useTimeInterval } from "../../context/TimeInterval.context";
 import {
   fetchBPSScore,
-  fetchStepsScore,
-  fetchMoodScore,
   fetchCourseCompletionScore,
   fetchEngagementScore,
+  fetchMoodScore,
+  fetchStepsScore,
 } from "../api/aggregate.api";
 
 export const useMoodQuery = () => {

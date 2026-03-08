@@ -1,51 +1,54 @@
 import { TimeInterval } from "../../types/timeInterval";
 import { AggregateData } from "../../types/aggregate";
 
+const randomScore = () => Math.floor(Math.random() * 101);
+
 export const fetchMoodScore = async (
   _range: TimeInterval,
 ): Promise<AggregateData> => {
-  //TODO
-  //Actual fetch goes here
-  const randomValue = Math.floor(Math.random() * 101);
-  return { title: "Mood Score", change: randomValue, value: randomValue };
+  return {
+    title: "Mood Score",
+    value: randomScore(),
+    change: randomScore() - 50,
+  };
 };
 
 export const fetchBPSScore = async (
   _range: TimeInterval,
 ): Promise<AggregateData> => {
-  //TODO
-  //Actual fetch goes here
-  const randomValue = Math.floor(Math.random() * 101);
-  return { title: "BPS Score", change: randomValue, value: randomValue };
+  return {
+    title: "BPS Score",
+    value: randomScore(),
+    change: randomScore() - 50,
+  };
 };
 
 export const fetchStepsScore = async (
   _range: TimeInterval,
 ): Promise<AggregateData> => {
-  //TODO
-  //Actual fetch goes here
-  const randomValue = Math.floor(Math.random() * 101);
-  return { title: "Steps Score", change: randomValue, value: randomValue };
+  return {
+    title: "Steps Score",
+    value: randomScore(),
+    change: randomScore() - 50,
+  };
 };
 
 export const fetchEngagementScore = async (
   _range: TimeInterval,
 ): Promise<AggregateData> => {
-  //TODO
-  //Actual fetch goes here
-  const randomValue = Math.floor(Math.random() * 101);
-  return { title: "Engagement Score", change: randomValue, value: randomValue };
+  return {
+    title: "Engagement Score",
+    value: randomScore(),
+    change: randomScore() - 50,
+  };
 };
 
 export const fetchCourseCompletionScore = async (
   _range: TimeInterval,
 ): Promise<AggregateData> => {
-  //TODO
-  //Actual fetch goes here
-  const randomValue = Math.floor(Math.random() * 101);
   return {
     title: "Course Completion Score",
-    change: randomValue,
-    value: randomValue,
+    value: randomScore(),
+    change: randomScore() - 50,
   };
 };
