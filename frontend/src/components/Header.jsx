@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import helpIcon from "../assets/vectors/help.svg";
 import pulseIcon from "../assets/vectors/pulse.svg";
 import settingsIcon from "../assets/vectors/settings.svg";
+import { clearAuthSession } from '../services/api/client.api';
 
 export default function Header({ onMenuClick }) {
   const navigate = useNavigate();
@@ -32,9 +33,7 @@ export default function Header({ onMenuClick }) {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('companyId');
-    localStorage.removeItem('companyName');
+    clearAuthSession();
     setSettingsOpen(false);
     navigate('/login', { replace: true });
   };

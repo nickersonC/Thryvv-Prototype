@@ -8,5 +8,7 @@ export const useBurnoutRiskQuery = () => {
   return useQuery({
     queryKey: ["burnoutRisk", timeInterval],
     queryFn: () => fetchBurnoutRiskData(timeInterval),
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 };

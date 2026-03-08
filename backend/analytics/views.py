@@ -5,6 +5,7 @@ from django.contrib.auth import authenticate
 from rest_framework.permissions import AllowAny
 from rest_framework.authtoken.models import Token
 from django.db.models import Avg, Count
+from django.db.models.functions import TruncDay, TruncMonth
 from datetime import date, datetime, timedelta
 from dateutil.relativedelta import relativedelta
 from django.core import signing
@@ -16,6 +17,7 @@ from .models import (
     UserCourseEnrollment,
     DailyWellnessMetric,
     PhysicalActivityMetric,
+    SentimentLog,
     Company,
     EndUser,
     Emotion,
@@ -100,7 +102,7 @@ class AggregateStatsView(APIView):
         enrollments = UserCourseEnrollment.objects.filter(**filters)
         total = enrollments.count()
         if total == 0:
-            return None
+            return 0
 
         completed = enrollments.filter(status='Completed').count()
         return (completed / total) * 100
@@ -164,8 +166,8 @@ class AggregateStatsView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        raw_start = request.query_params.get('start_date')
-        raw_end = request.query_params.get('end_date')
+        raw_start = request.query_params.get('start_date') or request.query_params.get('start')
+        raw_end = request.query_params.get('end_date') or request.query_params.get('end')
 
         if raw_start and raw_end:
             try:
@@ -240,6 +242,376 @@ class AggregateStatsView(APIView):
             **base,
             'value': round(current_value, 2),
             'change': round(change_percentage, 2) if change_percentage is not None else None,
+        })
+
+
+class BurnoutRiskSummaryView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def _resolve_company(self, request):
+        auth_header = request.headers.get('Authorization', '')
+        if auth_header.startswith('Token '):
+            raw_token = auth_header.split(' ', 1)[1].strip()
+            try:
+                payload = signing.loads(raw_token, salt='thryvv-company-auth')
+                company_id = payload.get('company_id')
+                return Company.objects.filter(id=company_id).first()
+            except Exception:
+                pass
+        return None
+
+    @staticmethod
+    def _parse_date(value: str, name: str):
+        try:
+            return datetime.strptime(value, '%Y-%m-%d').date()
+        except (ValueError, TypeError):
+            raise ValueError(f"{name} must be YYYY-MM-DD")
+
+    def get(self, request):
+        raw_start = request.query_params.get('start_date') or request.query_params.get('start')
+        raw_end = request.query_params.get('end_date') or request.query_params.get('end')
+        granularity = (request.query_params.get('granularity') or 'month').strip().lower()
+
+        if not raw_start or not raw_end:
+            return Response(
+                {'error': 'start_date and end_date are required'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if granularity not in ('week', 'month', 'year'):
+            return Response(
+                {'error': 'granularity must be one of: week, month, year'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            start_date = self._parse_date(raw_start, 'start_date')
+            end_date = self._parse_date(raw_end, 'end_date')
+        except ValueError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        if start_date > end_date:
+            return Response(
+                {'error': 'start_date must be on or before end_date'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        company = self._resolve_company(request)
+
+        filters = {
+            'assessed_at__date__gte': start_date,
+            'assessed_at__date__lte': end_date,
+        }
+        if company:
+            filters['user__company'] = company
+
+        period_field = TruncMonth if granularity == 'year' else TruncDay
+
+        rows = (
+            BurnoutAssessment.objects.filter(**filters)
+            .annotate(period=period_field('assessed_at'))
+            .values('period', 'risk_level__name')
+            .annotate(total=Count('id'))
+            .order_by('period')
+        )
+
+        def normalize_period(value):
+            if hasattr(value, 'date'):
+                return value.date()
+            return value
+
+        def label_for_period(period_date):
+            if granularity == 'year':
+                return period_date.strftime('%b')
+            if granularity == 'week':
+                return period_date.strftime('%a')
+            return period_date.strftime('%d %b')
+
+        def build_periods():
+            periods = []
+            if granularity == 'year':
+                cursor = start_date.replace(day=1)
+                stop = end_date.replace(day=1)
+                while cursor <= stop:
+                    periods.append(cursor)
+                    cursor = (cursor + relativedelta(months=1)).replace(day=1)
+                return periods
+
+            cursor = start_date
+            while cursor <= end_date:
+                periods.append(cursor)
+                cursor = cursor + timedelta(days=1)
+            return periods
+
+        periods = build_periods()
+        period_buckets = {
+            period: {'low': 0, 'moderate': 0, 'high': 0}
+            for period in periods
+        }
+
+        for row in rows:
+            period_key = normalize_period(row['period'])
+            if period_key not in period_buckets:
+                continue
+
+            risk_name = (row['risk_level__name'] or '').lower()
+            if risk_name == 'medium':
+                risk_name = 'moderate'
+            if risk_name not in ('low', 'moderate', 'high'):
+                risk_name = 'moderate'
+
+            period_buckets[period_key][risk_name] += row['total']
+
+        chart_data = []
+        for period in periods:
+            values = period_buckets[period]
+            total = values['low'] + values['moderate'] + values['high']
+            denominator = total if total > 0 else 1
+            chart_data.append({
+                'month': label_for_period(period),
+                'low': round((values['low'] / denominator) * 100),
+                'moderate': round((values['moderate'] / denominator) * 100),
+                'high': round((values['high'] / denominator) * 100),
+            })
+
+        def compute_segment(key, label):
+            latest = chart_data[-1][key] if chart_data else 0
+            previous = chart_data[-2][key] if len(chart_data) > 1 else latest
+            delta = latest - previous
+            return {
+                'key': key,
+                'label': label,
+                'value': latest,
+                'dir': 'up' if delta > 0 else ('down' if delta < 0 else 'flat'),
+                'change': f"{'+' if delta >= 0 else '-'}{abs(delta)}%",
+            }
+
+        segments = [
+            compute_segment('low', 'Low'),
+            compute_segment('moderate', 'Moderate'),
+            compute_segment('high', 'High'),
+        ]
+
+        peak_high = max((item['high'] for item in chart_data), default=0)
+        alert_text = 'High-risk segment spiked above 40%' if peak_high > 40 else None
+
+        return Response({
+            'chart_data': chart_data,
+            'segments': segments,
+            'alert_text': alert_text,
+        })
+
+
+class ParticipationTrendsView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def _resolve_company(self, request):
+        auth_header = request.headers.get('Authorization', '')
+        if auth_header.startswith('Token '):
+            raw_token = auth_header.split(' ', 1)[1].strip()
+            try:
+                payload = signing.loads(raw_token, salt='thryvv-company-auth')
+                company_id = payload.get('company_id')
+                return Company.objects.filter(id=company_id).first()
+            except Exception:
+                pass
+        return None
+
+    @staticmethod
+    def _parse_date(value: str, name: str):
+        try:
+            return datetime.strptime(value, '%Y-%m-%d').date()
+        except (ValueError, TypeError):
+            raise ValueError(f"{name} must be YYYY-MM-DD")
+
+    def get(self, request):
+        raw_start = request.query_params.get('start_date') or request.query_params.get('start')
+        raw_end = request.query_params.get('end_date') or request.query_params.get('end')
+        granularity = (request.query_params.get('granularity') or 'month').strip().lower()
+
+        if not raw_start or not raw_end:
+            return Response(
+                {'error': 'start_date and end_date are required'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if granularity not in ('week', 'month', 'year'):
+            return Response(
+                {'error': 'granularity must be one of: week, month, year'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            start_date = self._parse_date(raw_start, 'start_date')
+            end_date = self._parse_date(raw_end, 'end_date')
+        except ValueError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        if start_date > end_date:
+            return Response(
+                {'error': 'start_date must be on or before end_date'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        company = self._resolve_company(request)
+
+        checkin_filters = {
+            'checkin_timestamp__date__gte': start_date,
+            'checkin_timestamp__date__lte': end_date,
+        }
+        post_filters = {
+            'created_at__date__gte': start_date,
+            'created_at__date__lte': end_date,
+        }
+        mood_filters = {
+            'logged_at__date__gte': start_date,
+            'logged_at__date__lte': end_date,
+        }
+        if company:
+            checkin_filters['user__company'] = company
+            post_filters['user__company'] = company
+            mood_filters['user__company'] = company
+
+        period_field = TruncMonth if granularity == 'year' else TruncDay
+
+        checkins = (
+            BaselineCheckIn.objects.filter(**checkin_filters)
+            .annotate(period=period_field('checkin_timestamp'))
+            .values('period')
+            .annotate(total=Count('id'))
+            .order_by('period')
+        )
+        posts = (
+            CommunityPost.objects.filter(**post_filters)
+            .annotate(period=period_field('created_at'))
+            .values('period')
+            .annotate(total=Count('id'))
+            .order_by('period')
+        )
+        moods = (
+            SentimentLog.objects.filter(**mood_filters)
+            .annotate(period=period_field('logged_at'))
+            .values('period')
+            .annotate(total=Count('id'))
+            .order_by('period')
+        )
+
+        def normalize_period(value):
+            if hasattr(value, 'date'):
+                return value.date()
+            return value
+
+        def label_for_period(period_date):
+            if granularity == 'year':
+                return period_date.strftime('%b')
+            if granularity == 'week':
+                return period_date.strftime('%a')
+            return period_date.strftime('%d %b')
+
+        def build_periods():
+            periods = []
+            if granularity == 'year':
+                cursor = start_date.replace(day=1)
+                stop = end_date.replace(day=1)
+                while cursor <= stop:
+                    periods.append(cursor)
+                    cursor = (cursor + relativedelta(months=1)).replace(day=1)
+                return periods
+
+            cursor = start_date
+            while cursor <= end_date:
+                periods.append(cursor)
+                cursor = cursor + timedelta(days=1)
+            return periods
+
+        periods = build_periods()
+        buckets = {
+            period: {
+                'habitCheckins': 0,
+                'communityPosts': 0,
+                'moodCheckins': 0,
+            }
+            for period in periods
+        }
+
+        for row in checkins:
+            period = normalize_period(row['period'])
+            if period in buckets:
+                buckets[period]['habitCheckins'] = row['total']
+
+        for row in posts:
+            period = normalize_period(row['period'])
+            if period in buckets:
+                buckets[period]['communityPosts'] = row['total']
+
+        for row in moods:
+            period = normalize_period(row['period'])
+            if period in buckets:
+                buckets[period]['moodCheckins'] = row['total']
+
+        raw_chart = []
+        for period in periods:
+            values = buckets[period]
+            raw_chart.append({
+                'month': label_for_period(period),
+                **values,
+            })
+
+        max_habit = max((item['habitCheckins'] for item in raw_chart), default=0)
+        max_posts = max((item['communityPosts'] for item in raw_chart), default=0)
+        max_mood = max((item['moodCheckins'] for item in raw_chart), default=0)
+
+        def to_percent(value, max_value):
+            if max_value <= 0:
+                return 0
+            return round((value / max_value) * 100)
+
+        chart_data = [
+            {
+                'month': item['month'],
+                'habitCheckins': to_percent(item['habitCheckins'], max_habit),
+                'communityPosts': to_percent(item['communityPosts'], max_posts),
+                'moodCheckins': to_percent(item['moodCheckins'], max_mood),
+            }
+            for item in raw_chart
+        ]
+
+        def compute_segment(key, label):
+            latest = chart_data[-1][key] if chart_data else 0
+            previous = chart_data[-2][key] if len(chart_data) > 1 else latest
+            delta = latest - previous
+            base = previous if previous != 0 else 1
+            pct = round(abs((delta / base) * 100))
+            return {
+                'key': key,
+                'label': label,
+                'value': latest,
+                'dir': 'up' if delta > 0 else ('down' if delta < 0 else 'flat'),
+                'change': f"{'+' if delta >= 0 else '-'}{pct}%",
+            }
+
+        segments = [
+            compute_segment('habitCheckins', 'Habit Check-ins'),
+            compute_segment('communityPosts', 'Community Posts'),
+            compute_segment('moodCheckins', 'Mood Check-ins'),
+        ]
+
+        lowest = min(
+            (
+                (row['month'], row['habitCheckins'] + row['communityPosts'] + row['moodCheckins'])
+                for row in chart_data
+            ),
+            default=None,
+            key=lambda x: x[1],
+        )
+        alert_text = f'Engagement dipped in {lowest[0]}' if lowest else None
+
+        return Response({
+            'chart_data': chart_data,
+            'segments': segments,
+            'alert_text': alert_text,
         })
 
 

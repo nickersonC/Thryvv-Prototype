@@ -21,6 +21,8 @@ from analytics.views import (
     LoginView,
     AggregateStatsView,
     TopicInterestView,
+    BurnoutRiskSummaryView,
+    ParticipationTrendsView,
     EmotionViewSet,
     CompanyViewSet,
     BaselineCheckInViewSet,
@@ -43,6 +45,8 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/login/', LoginView.as_view(), name='login'),
     path('api/aggregate-stats/', AggregateStatsView.as_view(), name='aggregate-stats'),
+    path('api/burnout-risk-summary/', BurnoutRiskSummaryView.as_view(), name='burnout-risk-summary'),
+    path('api/participation-trends/', ParticipationTrendsView.as_view(), name='participation-trends'),
     path('api/', include(router.urls)),
     path('api/topics', TopicInterestView.as_view(), name='topics-data'),
 ]
