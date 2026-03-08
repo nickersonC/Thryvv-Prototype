@@ -38,7 +38,6 @@ export default function Header({ onMenuClick }) {
     setSettingsOpen(false);
     navigate('/login', { replace: true });
   };
-
   return (
     <header className="header">
       <div className="header-left">

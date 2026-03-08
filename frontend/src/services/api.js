@@ -38,7 +38,6 @@ export const generateTokenForCompany = async (companyId) => {
     const response = await axios.post(`${API_URL}/companies/${companyId}/generate_token/`);
     return response.data;
 };
-
 export const fetchAggregateStatsByInterval = async (interval, metric = 'engagement_score') => {
     const exclusiveEnd = new Date(interval.end);
     const inclusiveEnd = new Date(exclusiveEnd);
