@@ -10,7 +10,7 @@ import {
   useCourseCompletionQuery,
   useEngagementQuery,
   useMoodQuery,
-  useStepsQuery,
+  useActiveUsersQuery,
 } from "../../services/queries/aggregate.query";
 import { useTopicInterestQuery } from "../../services/queries/piechart.query";
 import { useTrendingKeywordQuery } from "../../services/queries/trendingKeyword.query";
@@ -30,7 +30,7 @@ const Dashboard = ({
   const { data: engagementData, isLoading: engagementLoading } =
     useEngagementQuery();
   const { data: moodData, isLoading: moodLoading } = useMoodQuery();
-  const { data: stepsData, isLoading: stepsLoading } = useStepsQuery();
+  const { data: activeUsersData, isLoading: activeUsersLoading } = useActiveUsersQuery();
   const { data: courseCompletionData, isLoading: courseCompletionLoading } =
     useCourseCompletionQuery();
   const { data: topicInterestData, isLoading: topicInterestLoading } =
@@ -70,16 +70,18 @@ const Dashboard = ({
           loading={engagementLoading}
         />
         <AggregateStatsCard
-          title="Mood"
+          title="Overall Mood"
           value={moodData?.value ?? null}
           change={moodData?.change ?? null}
           loading={moodLoading}
+          unit="/10"
         />
         <AggregateStatsCard
-          title="Steps"
-          value={stepsData?.value ?? null}
-          change={stepsData?.change ?? null}
-          loading={stepsLoading}
+          title="Active Users"
+          value={activeUsersData?.value ?? null}
+          change={activeUsersData?.change ?? null}
+          loading={activeUsersLoading}
+          unit="%"
         />
         <AggregateStatsCard
           title="Course Completion"

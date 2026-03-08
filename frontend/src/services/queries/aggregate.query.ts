@@ -6,15 +6,8 @@ import {
   fetchEngagementScore,
   fetchMoodScore,
   fetchStepsScore,
+  fetchActiveUsers,
 } from "../api/aggregate.api";
-
-export const useMoodQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["moodScore", timeInterval],
-    queryFn: () => fetchMoodScore(timeInterval),
-  });
-};
 
 export const useBPSQuery = () => {
   const { timeInterval } = useTimeInterval();
@@ -40,10 +33,27 @@ export const useCourseCompletionQuery = () => {
   });
 };
 
+
 export const useEngagementQuery = () => {
   const { timeInterval } = useTimeInterval();
   return useQuery({
     queryKey: ["engagementScore", timeInterval],
     queryFn: () => fetchEngagementScore(timeInterval),
+  });
+};
+
+export const useMoodQuery = () => {
+  const { timeInterval } = useTimeInterval();
+  return useQuery({
+    queryKey: ["moodScore", timeInterval],
+    queryFn: () => fetchMoodScore(timeInterval),
+  });
+};
+
+export const useActiveUsersQuery = () => {
+  const { timeInterval } = useTimeInterval();
+  return useQuery({
+    queryKey: ["activeUsers", timeInterval],
+    queryFn: () => fetchActiveUsers(timeInterval),
   });
 };
