@@ -16,6 +16,7 @@ from .models import (
     Appointment,
     UserCourseEnrollment,
     DailyWellnessMetric,
+    PhysicalActivityMetric,
     Company,
     EndUser,
     Emotion,
@@ -79,6 +80,44 @@ class AggregateStatsView(APIView):
         result = DailyWellnessMetric.objects.filter(**filters).aggregate(avg=Avg(metric))
         return result['avg']
 
+    def _steps_average(self, company, start: date, end: date):
+        filters = {
+            'recorded_at__date__gte': start,
+            'recorded_at__date__lte': end,
+        }
+        if company:
+            filters['user__company'] = company
+
+        result = PhysicalActivityMetric.objects.filter(**filters).aggregate(
+            avg=Avg('steps_count')
+        )
+        return result['avg']
+
+    def _course_completion_rate(self, company, start: date, end: date):
+        filters = {
+            'enrolled_at__date__gte': start,
+            'enrolled_at__date__lte': end,
+        }
+        if company:
+            filters['user__company'] = company
+
+        enrollments = UserCourseEnrollment.objects.filter(**filters)
+        total = enrollments.count()
+        if total == 0:
+            return None
+
+        completed = enrollments.filter(status='Completed').count()
+        return (completed / total) * 100
+
+    def _get_metric_value(self, company, start: date, end: date, metric: str):
+        if metric in ('engagement_score', 'sentiment_score', 'response_count'):
+            return self._metric_average(company, start, end, metric)
+        if metric == 'steps_count':
+            return self._steps_average(company, start, end)
+        if metric == 'course_completion':
+            return self._course_completion_rate(company, start, end)
+        return None
+
     @staticmethod
     def _parse_date(value: str, param_name: str) -> date:
         try:
@@ -112,9 +151,20 @@ class AggregateStatsView(APIView):
         granularity = request.query_params.get('granularity', '').strip().lower()
         metric_type = request.query_params.get('metric', 'engagement_score').strip()
 
-        if metric_type not in ['engagement_score', 'sentiment_score', 'response_count']:
+        if metric_type not in [
+            'engagement_score',
+            'sentiment_score',
+            'response_count',
+            'steps_count',
+            'course_completion',
+        ]:
             return Response(
-                {'error': 'Invalid metric. Use: engagement_score, sentiment_score, response_count'},
+                {
+                    'error': (
+                        'Invalid metric. Use: engagement_score, sentiment_score, '
+                        'response_count, steps_count, course_completion'
+                    )
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -169,8 +219,18 @@ class AggregateStatsView(APIView):
             granularity,
         )
 
-        current_value = self._metric_average(company, current_start, current_end, metric_type)
-        previous_value = self._metric_average(company, previous_start, previous_end, metric_type)
+        current_value = self._get_metric_value(
+            company,
+            current_start,
+            current_end,
+            metric_type,
+        )
+        previous_value = self._get_metric_value(
+            company,
+            previous_start,
+            previous_end,
+            metric_type,
+        )
 
         base = {
             'granularity': granularity,

@@ -1,5 +1,5 @@
 export type AggregateData = {
   title: string;
-  value: number;
-  change: number;
+  value: number | null;
+  change: number | null;
 };
