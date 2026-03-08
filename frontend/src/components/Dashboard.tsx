@@ -40,18 +40,10 @@ const Dashboard = ({
 
       {/* Stats Grid */}
       <div className="stats-grid">
-        <div className="stat-card">
-          <AggregateStatsCard />
-        </div>
-        <div className="stat-card">
-          <AggregateStatsCard title="Engagement Rate" />
-        </div>
-        <div className="stat-card">
-          <AggregateStatsCard title="Mood" />
-        </div>
-        <div className="stat-card">
-          <AggregateStatsCard title="Course Completion" />
-        </div>
+        <AggregateStatsCard />
+        <AggregateStatsCard title="Engagement Rate" />
+        <AggregateStatsCard title="Mood" />
+        <AggregateStatsCard title="Course Completion" />
       </div>
 
       {/* Charts Grid */}

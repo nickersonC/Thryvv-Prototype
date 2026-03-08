@@ -25,12 +25,15 @@ export default function AggregateStatsCard({
   loading = false,
   icon = null,
 }) {
+  const isPositive = change !== null ? change >= 0 : true;
+  const changeColor = isPositive ? "#22c55e" : "#ef4444";
+
   return (
     <Card
       withBorder
       padding="lg"
       radius="md"
-      className="aggregate-stats-card"
+      className="stat-card"
       shadow="xs"
     >
       {/* Icon + Content */}
@@ -65,58 +68,38 @@ export default function AggregateStatsCard({
             Loading...
           </Text>
         ) : change !== null ? (
-          (() => {
-            const isPositive = change >= 0;
-            const changeColor = isPositive ? "#22c55e" : "#ef4444";
-            return (
-              <>
-                <svg
-                  className="aggregate-stats-arrow"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke={changeColor}
-                  strokeWidth={2.5}
-                  style={{
-                    transform: isPositive
-                      ? "none"
-                      : "rotate(180deg) scaleX(-1)",
-                    transition: "transform 0.2s",
-                  }}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M13 7l5 5m0 0l-5 5m5-5H6"
-                  />
-                </svg>
-                <Text
-                  fw={600}
-                  className="aggregate-stats-change"
-                  style={{ color: changeColor }}
-                >
-                  {isPositive ? "+" : ""}
-                  {change}%
-                </Text>
-              </>
-            );
-          })()
-        ) : (
           <>
-            <img
-              src={isPositive ? uparrow : downarrow}
-              alt={isPositive ? "Increase" : "Decrease"}
+            <svg
               className="aggregate-stats-arrow"
-            />
-
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke={changeColor}
+              strokeWidth={2.5}
+              style={{
+                transform: isPositive
+                  ? "none"
+                  : "rotate(180deg) scaleX(-1)",
+                transition: "transform 0.2s",
+              }}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M13 7l5 5m0 0l-5 5m5-5H6"
+              />
+            </svg>
             <Text
               fw={600}
               className="aggregate-stats-change"
               style={{ color: changeColor }}
             >
               {isPositive ? "+" : ""}
-              {data.change}%
+              {change}%
             </Text>
           </>
+        ) : (
+          /* This was where the error happened. Now isPositive is defined! */
+          <Text size="xs" c="dimmed">No comparison data</Text>
         )}
       </Group>
 

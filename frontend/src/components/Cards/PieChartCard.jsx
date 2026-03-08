@@ -53,6 +53,8 @@ export default function PieChartCard({
     }));
   }, [data, segments]);
 
+  const hasData = data.length > 0;
+
   return (
     <Card
       withBorder
@@ -66,6 +68,39 @@ export default function PieChartCard({
         <p className="card-subtitle">{subtitle}</p>
       </div>
 
+      {/* No data state */}
+      {!loading && !hasData && (
+        <Box style={{ position: "relative", width: size, height: size }}>
+          <svg
+            width={size}
+            height={size}
+            viewBox={`0 0 ${size} ${size}`}
+            style={{ display: "block" }}
+          >
+            <circle
+              cx={size / 2}
+              cy={size / 2}
+              r={(size - thickness) / 2}
+              fill="none"
+              stroke="#e9ecef"
+              strokeWidth={thickness}
+            />
+          </svg>
+          <Box
+            style={{
+              position: "absolute",
+              inset: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text size="sm" c="dimmed">No data</Text>
+          </Box>
+        </Box>
+      )}
+
+      
       <Group wrap="nowrap">
         {!loading && data.length && (
           <DonutChart
