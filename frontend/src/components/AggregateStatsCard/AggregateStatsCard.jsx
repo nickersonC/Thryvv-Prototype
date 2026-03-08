@@ -1,70 +1,74 @@
 import { useState, useEffect } from "react";
 import { Card, Text, Group, Loader } from "@mantine/core";
+import { fetchAggregateStatsByInterval } from "../../services/api";
 import "./AggregateStatsCard.css";
 
+/**
+ * AggregateStatsCard
+ *
+ * Displays a single aggregated metric (default: engagement rate) for a time
+ * interval supplied by a parent controller (e.g. TimeSelectorNav).
+ *
+ * Props:
+ *   title    {string}       — Card label shown above the value.
+ *   interval {TimeInterval} — Emitted by TimeSelectorNav; drives the fetch.
+ *   metric   {string}       — Backend metric key. Default: 'engagement_score'.
+ *
+ * All data fetching is done here via fetchEngagementRate() from api.js so the
+ * component itself stays free of raw HTTP logic.
+ */
 export default function AggregateStatsCard({
     title = 'ENGAGEMENT RATE',
-    timeframe = 'day', // DEFAULT is day, timeframe should be used to calculate the trend of the statistic increase or decrease compared to previous day, month, year
-    metric = 'engagement_score'
+    interval,
+    metric = 'engagement_score',
 }) {
     const [data, setData] = useState({
         value: null,
         change: null,
         loading: true,
-        error: null
+        error: null,
     });
 
     useEffect(() => {
-        const fetchData = async () => {
+        // Don't attempt a fetch until the parent has provided an interval
+        if (!interval) return;
+
+        let cancelled = false;
+
+        const load = async () => {
+            setData(prev => ({ ...prev, loading: true, error: null }));
+
             try {
-                setData(prev => ({ ...prev, loading: true, error: null }));
-                
-                // Get auth token from localStorage
-                const token = localStorage.getItem('authToken');
-                
-                if (!token) {
-                    throw new Error('No authentication token found');
+                const result = await fetchAggregateStatsByInterval(interval, metric);
+
+                if (!cancelled) {
+                    setData({
+                        value: result.value,
+                        change: result.change,
+                        loading: false,
+                        error: null,
+                    });
                 }
-
-                const response = await fetch(
-                    `http://localhost:8000/api/aggregate-stats/?timeframe=${timeframe}&metric=${metric}`,
-                    {
-                        method: 'GET',
-                        headers: {
-                            'Authorization': `Token ${token}`,
-                            'Content-Type': 'application/json',
-                        },
-                    }
-                );
-
-                if (!response.ok) {
-                    const errorData = await response.json();
-                    throw new Error(errorData.error || 'Failed to fetch data');
+            } catch (err) {
+                if (!cancelled) {
+                    console.error('AggregateStatsCard fetch error:', err);
+                    setData({
+                        value: null,
+                        change: null,
+                        loading: false,
+                        error: err.message,
+                    });
                 }
-
-                const result = await response.json();
-                
-                setData({
-                    value: result.value,
-                    change: result.change,
-                    loading: false,
-                    error: null
-                });
-            } catch (error) {
-                console.error('Error fetching aggregate stats:', error);
-                setData({
-                    value: 5,
-                    change: 2.3,
-                    loading: false,
-                    error: error.message
-                });
             }
         };
 
-        fetchData();
-    }, [timeframe, metric]);
+        load();
 
-    const isPositive = data.change >= 0;
+        // Cancel stale requests when interval/metric change before fetch resolves
+        return () => { cancelled = true; };
+    }, [interval, metric]);
+
+    const isPositive = (data.change ?? 0) >= 0;
     const changeColor = isPositive ? '#22c55e' : '#ef4444';
 
     return (
@@ -91,16 +95,22 @@ export default function AggregateStatsCard({
                     </Text>
 
                     <Text size="32px" fw={700} mt={4} c="#1a3e1a">
-                        {data.loading ? <Loader size="sm" /> : `${data.value}%`}
+                        {data.loading ? (
+                            <Loader size="sm" />
+                        ) : data.value !== null ? (
+                            `${data.value}%`
+                        ) : (
+                            <Text size="sm" c="dimmed">No data</Text>
+                        )}
                     </Text>
                 </div>
             </Group>
 
-            {/* Change Section */}
+            {/* Change vs previous period */}
             <Group align="center" gap={6} mb="md">
                 {data.loading ? (
                     <Text c="dimmed" size="sm">Loading...</Text>
-                ) : (
+                ) : data.change !== null ? (
                     <>
                         <svg
                             className="aggregate-stats-arrow"
@@ -110,7 +120,7 @@ export default function AggregateStatsCard({
                             strokeWidth={2.5}
                             style={{
                                 transform: isPositive ? 'none' : 'rotate(180deg) scaleX(-1)',
-                                transition: 'transform 0.2s'
+                                transition: 'transform 0.2s',
                             }}
                         >
                             <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
@@ -120,10 +130,12 @@ export default function AggregateStatsCard({
                             {isPositive ? '+' : ''}{data.change}%
                         </Text>
                     </>
+                ) : (
+                    <Text c="dimmed" size="sm">No comparison data</Text>
                 )}
             </Group>
 
-            {/* View insights, we may want to implement this later depending on figma, o/w remove*/}
+            {/* View insights */}
             <button className="aggregate-stats-link">
                 <span>View insights</span>
                 <svg
