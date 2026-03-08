@@ -1,21 +1,25 @@
 import { TimeInterval } from "../../types/timeInterval";
 import { PieChartData } from "../../types/piechart";
+import { requestJson } from "./client.api";
 
-const MOCK_PIE_DATA: PieChartData = [
-  { name: "Sleep", value: 24 },
-  { name: "Stress", value: 18 },
-  { name: "Motivation", value: 15 },
-  { name: "Workload", value: 14 },
-  { name: "Community", value: 12 },
-  { name: "Fitness", value: 10 },
-  { name: "Nutrition", value: 7 },
-];
+type PieApiRow = {
+  name: string;
+  value: number;
+};
 
 export const fetchPieChartData = async (
-  _range: TimeInterval,
+  range: TimeInterval,
 ): Promise<PieChartData> => {
-  //TODO
-  //Actual fetch goes here
-  const data = MOCK_PIE_DATA;
-  return data;
+  const data = await requestJson<PieApiRow[]>("/topics", {
+    authRequired: false,
+    params: {
+      start: range.start.toISOString(),
+      end: range.end.toISOString(),
+    },
+  });
+
+  return (Array.isArray(data) ? data : []).map((item) => ({
+    name: item.name,
+    value: Number(item.value) || 0,
+  }));
 };

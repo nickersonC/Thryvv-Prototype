@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { generateTokenForCompany, getCompanyOptions } from '../services/api';
+import { generateTokenForCompany, getCompanyOptions } from '../services/api/auth.api';
 
 const Login = () => {
     const navigate = useNavigate();

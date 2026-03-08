@@ -173,6 +173,7 @@ Available options:
 - `--users-per-company` Number of users created per company (default: `28`)
 - `--seed` Random seed for deterministic generation (default: `42`)
 - `--reset` Deletes existing analytics demo data before seeding
+- `--companies` Number of companies
 
 Example commands:
 
@@ -185,6 +186,12 @@ python analytics/populate_table.py --reset --days 730 --users-per-company 35
 
 # Shorter dataset for quick local testing
 python analytics/populate_table.py --days 120 --users-per-company 12 --seed 7
+
+# 3-year reseed with small company/user footprint
+python analytics/populate_table.py --reset --days 1095 --users-per-company 4 --companies 2 --seed 42
+
+# 3-year reseed (same parameters)
+python analytics/populate_table.py --reset --days 1095 --users-per-company 4 --companies 2 --seed 42
 ```
 
 This script will:
