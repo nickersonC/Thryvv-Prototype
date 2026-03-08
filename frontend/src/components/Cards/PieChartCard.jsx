@@ -78,9 +78,9 @@ export default function PieChartCard({
         className="chart-card"
         shadow="xs"
         >
-        <div className="chart-card__header">
-            <h2 className="chart-card__title">{title}</h2>
-            <p className="chart-card__subtitle">{subtitle}</p>
+        <div className="card-header">
+            <h2 className="card-title">{title}</h2>
+            <p className="card-subtitle">{subtitle}</p>
         </div>
         
             <Group wrap="nowrap">
@@ -94,7 +94,7 @@ export default function PieChartCard({
                 />
             )}
             {!loading && data && (
-                <Stack spacing={8}>
+                <Stack gap={8}>
                     {data.map((item) => (
                         <Group key={item.name} spacing={8} wrap="nowrap" align="center">
                             <Box

@@ -3,13 +3,13 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import './App.css';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
-import Overview from './pages/Overview';
-import SentimentsInsights from './pages/SentimentsInsights';
-import CommunityInsights from './pages/CommunityInsights';
-import TrackerInsights from './pages/TrackerInsights';
-import CoursesManagement from './pages/CoursesManagement';
-import AIChat from './pages/AIChat';
-import ManageUsers from './pages/ManageUsers';
+import Overview from './pages/Overview.tsx';
+import SentimentsInsights from './pages/SentimentsInsights.tsx';
+import CommunityInsights from './pages/CommunityInsights.tsx';
+import TrackerInsights from './pages/TrackerInsights.tsx';
+import CoursesManagement from './pages/CoursesManagement.tsx';
+import AIChat from './pages/AIChat.tsx';
+import ManageUsers from './pages/ManageUsers.tsx';
 
 function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);

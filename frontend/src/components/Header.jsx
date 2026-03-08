@@ -15,7 +15,7 @@ export default function Header({ onMenuClick }) {
             <path d="M12 4L6 10l6 6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>
         </button>
-        <h1 className="page-title">Dashboard</h1>
+        <h1 className="top-title">Dashboard</h1>
       </div>
       
       <div className="header-center">

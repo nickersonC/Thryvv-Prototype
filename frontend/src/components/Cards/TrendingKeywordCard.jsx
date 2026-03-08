@@ -6,7 +6,7 @@ import downarrow from "../../assets/vectors/downarrow.svg";
 
 const MockKeywords = [
     { rank: 1, keyword: "Sleep", trend: "up" },
-    { rank: 2, keyword: "Connection", trend: "down" },
+    { rank: 2, keyword: "Connect", trend: "down" },
     { rank: 3, keyword: "Balance", trend: "down" },
     { rank: 4, keyword: "Burnout", trend: "up" },
     { rank: 5, keyword: "Dinner", trend: "up" },
@@ -35,7 +35,7 @@ function KeywordItem({ rank, keyword, trend }) {
 
 export default function TrendingKeywordCard({
     title = "Trending Keywords",
-    subtitle = "Top 5 keywords from community posts & comments this month",
+    subtitle = "Top 5 keywords from community posts & comments",
     timeframe = 'day', // DEFAULT is day, timeframe should be used to calculate the trend of the statistic increase or decrease compared to previous day, month, year
     metric = 'keywords'
 }) {
@@ -45,7 +45,7 @@ export default function TrendingKeywordCard({
     useEffect(() => {
         const fetchData = async () => {
             try {
-                setData(prev => ({ ...prev, loading: true, error: null }));
+                setLoading(true);
                 
                 // Get auth token from localStorage
                 const token = localStorage.getItem('authToken');
@@ -94,9 +94,9 @@ export default function TrendingKeywordCard({
             className="keywords-card"
             shadow="xs"
         >            
-        <div className="keywords-card__header">
-                <h2 className="keywords-card__title">{title}</h2>
-                <p className="keywords-card__subtitle">{subtitle}</p>
+        <div className="card-header">
+                <h2 className="card-title">{title}</h2>
+                <p className="card-subtitle">{subtitle}</p>
             </div>
 
             {loading ? (
