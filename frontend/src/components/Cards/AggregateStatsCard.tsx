@@ -1,5 +1,5 @@
 import { Card, Text, Group, Loader } from "@mantine/core";
-import "./AggregateStatsCard.css";
+import "../../App.css";
 
 type AggregateStatsCardProps = {
   title?: string;
@@ -7,6 +7,7 @@ type AggregateStatsCardProps = {
   change?: number | null;
   loading?: boolean;
   icon?: string | null;
+  unit?: string;
 };
 
 export default function AggregateStatsCard({
@@ -15,6 +16,7 @@ export default function AggregateStatsCard({
   change = null,
   loading = false,
   icon = null,
+  unit = "%",
 }: AggregateStatsCardProps) {
   return (
     <Card
@@ -44,7 +46,7 @@ export default function AggregateStatsCard({
             {loading ? (
               <Loader size="sm" />
             ) : value != null ? (
-              `${value}%`
+              `${value}${unit}`
             ) : (
               <Text size="sm" c="dimmed">
                 No data
