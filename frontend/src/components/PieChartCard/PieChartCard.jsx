@@ -4,17 +4,6 @@ import { DonutChart } from "@mantine/charts";
 
 const COLOURS = ['#6dcdb3', '#a78ac9', '#8a86e1', '#f3a161', '#e76e51', '#e65889', '#457b9d', '#d1d1d1'];
 
-const TEMP_DATA = [ {name: "Deadlines", value: 2},
-                    {name: "Insomnia", value: 2},
-                    {name: "Therapy", value: 7},
-                    {name: "Hygiene", value: 10},
-                    {name: "Mental Health", value: 25},
-                    {name: "Sleep", value: 25},
-                    {name: "Stress", value: 18},
-                    {name: "Exercise", value: 14},
-                    {name: "Nutrition", value: 12},
-                    ]
-
 export default function PieChartCard({
     title = 'Topic Interest Snapshot',
     subtitle = 'Aggregated from Community, AI Chat, Consultations, and Courses',

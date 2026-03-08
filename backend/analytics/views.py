@@ -120,7 +120,6 @@ class AggregateStatsView(APIView):
 
 class TopicInterestView(APIView):
     def get(self, request):
-        # TODO: Implement filtering via user company
 
         start_iso = request.GET.get("start")
         end_iso = request.GET.get("end")
