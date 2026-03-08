@@ -471,4 +471,3 @@ class BurnoutAssessmentViewSet(viewsets.ModelViewSet):
         assessments = BurnoutAssessment.objects.all().order_by('-assessment_timestamp')[:10]
         serializer = self.get_serializer(assessments, many=True)
         return Response(serializer.data)
-efac
