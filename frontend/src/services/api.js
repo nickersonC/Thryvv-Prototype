@@ -14,9 +14,13 @@ export const login = async (username, password) => {
     } catch (error) { throw error; }
 };
 
-export const getDataByTimeframe = async (endpoint, timeframe) => {
+export const getDataByInterval = async (endpoint, interval) => {
     try {
-        const response = await axios.get(`${API_URL}/${endpoint}/${timeframe}`, {
+        const response = await axios.get(`${API_URL}/${endpoint}`, {
+            params: {
+                start: interval.start.toISOString(),
+                end: interval.end.toISOString(),
+            },
             headers: getAuthHeaders(),
         });
         return response.data
@@ -33,4 +37,26 @@ export const getCompanyOptions = async () => {
 export const generateTokenForCompany = async (companyId) => {
     const response = await axios.post(`${API_URL}/companies/${companyId}/generate_token/`);
     return response.data;
+};
+
+export const fetchAggregateStatsByInterval = async (interval, metric = 'engagement_score') => {
+    const exclusiveEnd = new Date(interval.end);
+    const inclusiveEnd = new Date(exclusiveEnd);
+    inclusiveEnd.setDate(inclusiveEnd.getDate() - 1);
+
+    const toISODate = (date) => date.toISOString().split('T')[0];
+
+    try {
+        const response = await axios.get(`${API_URL}/aggregate-stats/`, {
+            params: {
+                start_date: toISODate(interval.start),
+                end_date: toISODate(inclusiveEnd),
+                granularity: interval.granularity,
+                metric,
+            },
+        });
+        return response.data;
+    } catch (error) {
+        throw new Error(error.response?.data?.error || `Failed to fetch ${metric}`);
+    }
 };

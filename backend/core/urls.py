@@ -18,7 +18,9 @@ from django.contrib import admin
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from analytics.views import (
+    LoginView,
     AggregateStatsView,
+    TopicInterestView,
     EmotionViewSet,
     CompanyViewSet,
     BaselineCheckInViewSet,
@@ -39,6 +41,8 @@ router.register(r'burnout-assessments', BurnoutAssessmentViewSet, basename='burn
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/login/', LoginView.as_view(), name='login'),
     path('api/aggregate-stats/', AggregateStatsView.as_view(), name='aggregate-stats'),
     path('api/', include(router.urls)),
+    path('api/topics', TopicInterestView.as_view(), name='topics-data'),
 ]

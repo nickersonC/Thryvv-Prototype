@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import './App.css';
 import Sidebar from './components/Sidebar';
@@ -25,11 +25,14 @@ const ProtectedRoute = ({ children }) => {
   return children;
 };
 
-const DashboardLayout = () => (
+const DashboardLayout = ({ sidebarOpen, setSidebarOpen }) => (
   <div className="app-container">
-    <Sidebar />
+    <Sidebar
+      isOpen={sidebarOpen}
+      onClose={() => setSidebarOpen(false)}
+    />
     <main className="main-content">
-      <Header />
+      <Header onMenuClick={() => setSidebarOpen((prev) => !prev)} />
       <Routes>
         <Route path="/" element={<Overview />} />
         <Route path="/sentiments" element={<SentimentsInsights />} />
@@ -45,6 +48,7 @@ const DashboardLayout = () => (
 );
 
 function App() {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   return (
     <Router>
       <Routes>
@@ -56,7 +60,7 @@ function App() {
           path="*"
           element={(
             <ProtectedRoute>
-              <DashboardLayout />
+              <DashboardLayout sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
             </ProtectedRoute>
           )}
         />

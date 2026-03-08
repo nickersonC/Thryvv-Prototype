@@ -1,28 +1,27 @@
-from django.shortcuts import render
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from django.contrib.auth import authenticate
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import AllowAny
 from rest_framework.authtoken.models import Token
-from django.db.models import Avg
-from datetime import datetime, timedelta
+from django.db.models import Avg, Count
+from datetime import date, datetime, timedelta
 from django.utils import timezone
-from django.db.models import Count
+from dateutil.relativedelta import relativedelta
 from django.core import signing
 
 from .models import (
-     CommunityPost,
-     AIChatSession,
-     Appointment,
-     UserCourseEnrollment,
-     DailyWellnessMetric,
-     Company,
-     EndUser,
-     Emotion,
-     BaselineCheckIn,
-     BurnoutRiskLevel,
-     BurnoutAssessment
+    CommunityPost,
+    AIChatSession,
+    Appointment,
+    UserCourseEnrollment,
+    DailyWellnessMetric,
+    Company,
+    EndUser,
+    Emotion,
+    BaselineCheckIn,
+    BurnoutRiskLevel,
+    BurnoutAssessment,
 )
 
 from rest_framework import viewsets
@@ -33,8 +32,9 @@ from .serializers import (
     BaselineCheckInSerializer,
     UserSerializer,
     BurnoutRiskLevelSerializer,
-    BurnoutAssessmentSerializer
+    BurnoutAssessmentSerializer,
 )
+
 
 class LoginView(APIView):
     def post(self, request):
@@ -45,7 +45,8 @@ class LoginView(APIView):
             token, _ = Token.objects.get_or_create(user=user)
             return Response({'token': token.key, 'user_id': user.pk})
         return Response({'error': 'Invalid Credentials'}, status=401)
-    
+
+
 class AggregateStatsView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -66,116 +67,159 @@ class AggregateStatsView(APIView):
             return request.user.company
 
         return None
-    
+
+    def _metric_average(self, company, start: date, end: date, metric: str):
+        filters = {
+            'date__gte': start,
+            'date__lte': end,
+        }
+        if company:
+            filters['company'] = company
+
+        result = DailyWellnessMetric.objects.filter(**filters).aggregate(avg=Avg(metric))
+        return result['avg']
+
+    @staticmethod
+    def _parse_date(value: str, param_name: str) -> date:
+        try:
+            return datetime.strptime(value, '%Y-%m-%d').date()
+        except (ValueError, TypeError):
+            raise ValueError(
+                f"'{param_name}' must be a date in YYYY-MM-DD format, got: {value!r}"
+            )
+
+    @staticmethod
+    def _comparison_period(start: date, end: date, granularity: str):
+        if granularity == 'week':
+            prev_end = start - timedelta(days=1)
+            prev_start = prev_end - timedelta(days=6)
+        elif granularity == 'month':
+            prev_start = start - relativedelta(months=1)
+            prev_end = end - relativedelta(months=1)
+        elif granularity == 'year':
+            prev_start = start - relativedelta(years=1)
+            prev_end = end - relativedelta(years=1)
+        elif granularity == 'day':
+            prev_start = start - timedelta(days=1)
+            prev_end = end - timedelta(days=1)
+        else:
+            prev_start = start - timedelta(days=1)
+            prev_end = end - timedelta(days=1)
+        return prev_start, prev_end
+
     def get(self, request):
-        timeframe = request.query_params.get('timeframe', 'day')
-        metric_type = request.query_params.get('metric', 'engagement_score')
+        timeframe = request.query_params.get('timeframe', '').strip().lower()
+        granularity = request.query_params.get('granularity', '').strip().lower()
+        metric_type = request.query_params.get('metric', 'engagement_score').strip()
+
+        if metric_type not in ['engagement_score', 'sentiment_score', 'response_count']:
+            return Response(
+                {'error': 'Invalid metric. Use: engagement_score, sentiment_score, response_count'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_start = request.query_params.get('start_date')
+        raw_end = request.query_params.get('end_date')
+
+        # Supports both styles:
+        # 1) start_date/end_date/granularity (new interval API)
+        # 2) timeframe=day|week|month|year (legacy card API)
+        if raw_start and raw_end:
+            try:
+                current_start = self._parse_date(raw_start, 'start_date')
+            except ValueError as exc:
+                return Response({'start_date': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+            try:
+                current_end = self._parse_date(raw_end, 'end_date')
+            except ValueError as exc:
+                return Response({'end_date': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+            if current_start > current_end:
+                return Response(
+                    {'error': 'start_date must be on or before end_date'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if granularity not in ('week', 'month', 'year', 'day'):
+                return Response(
+                    {'error': 'granularity must be one of: day, week, month, year'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        else:
+            if timeframe not in ('day', 'week', 'month', 'year'):
+                timeframe = 'day'
+
+            current_end = datetime.now().date()
+            if timeframe == 'day':
+                current_start = current_end
+            elif timeframe == 'week':
+                current_start = current_end - timedelta(days=6)
+            elif timeframe == 'month':
+                current_start = current_end.replace(day=1)
+            else:  # year
+                current_start = current_end.replace(month=1, day=1)
+
+            granularity = timeframe
 
         company = self._resolve_company(request)
-        if not company:
-            return Response(
-                {'error': 'Unable to resolve company from token'}, 
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        previous_start, previous_end = self._comparison_period(
+            current_start,
+            current_end,
+            granularity,
+        )
 
-        today = datetime.now().date()
-        
-        if timeframe == 'day':
-            current_start = today
-            current_end = today
-            # Previous day
-            previous_start = today - timedelta(days=1)
-            previous_end = today - timedelta(days=1)
-        elif timeframe == 'month':
-            current_start = today.replace(day=1)
-            current_end = today
-            # Previous month
-            previous_end = current_start - timedelta(days=1)
-            previous_start = previous_end.replace(day=1)
-        elif timeframe == 'year':
-            current_start = today.replace(month=1, day=1)
-            current_end = today
-            # Previous year
-            previous_end = current_start - timedelta(days=1)
-            previous_start = previous_end.replace(month=1, day=1)
-        else:
-            return Response(
-                {'error': 'Invalid timeframe. Use: day, month, or year'}, 
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        if metric_type not in ['engagement_score']: # You can add more metrics here, however you need a query for it
-            return Response(
-                {'error': 'Invalid metric. Use: engagement_score'}, 
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        current_metrics = DailyWellnessMetric.objects.filter(
-            company=company,
-            date__gte=current_start,
-            date__lte=current_end
-        ).aggregate(avg_value=Avg(metric_type))
-        
-        previous_metrics = DailyWellnessMetric.objects.filter(
-            company=company,
-            date__gte=previous_start,
-            date__lte=previous_end
-        ).aggregate(avg_value=Avg(metric_type))
-        
-        current_value = current_metrics['avg_value']
-        previous_value = previous_metrics['avg_value']
-        
-        # Cant find data
+        current_value = self._metric_average(company, current_start, current_end, metric_type)
+        previous_value = self._metric_average(company, previous_start, previous_end, metric_type)
+
+        base = {
+            'granularity': granularity,
+            'timeframe': granularity,
+            'metric': metric_type,
+            'current_period': {'start': current_start, 'end': current_end},
+            'previous_period': {'start': previous_start, 'end': previous_end},
+        }
+
         if current_value is None:
             return Response({
+                **base,
                 'value': None,
                 'change': None,
-                'message': 'No data available for current period'
+                'message': 'No data available for current period',
             })
-        
+
         if previous_value is None or previous_value == 0:
             change_percentage = None
         else:
             change_percentage = ((current_value - previous_value) / previous_value) * 100
-        
+
         return Response({
+            **base,
             'value': round(current_value, 2),
             'change': round(change_percentage, 2) if change_percentage is not None else None,
-            'timeframe': timeframe,
-            'metric': metric_type,
-            'current_period': {
-                'start': current_start,
-                'end': current_end
-            },
-            'previous_period': {
-                'start': previous_start,
-                'end': previous_end
-            }
         })
 
-class TopicInterestView(APIView):
-    def get(self, request, timeframe):
-        # TODO: Implement filtering via user company
-        today = timezone.now().date()
 
-        # We may need to change this depending on if we are using rolling months/years or calender months/years
-        if timeframe == "day":
-            start_date = today    
-        elif timeframe == "week":
-            start_date = today - timedelta(days=7)
-        elif timeframe == "month":
-            start_date = today - timedelta(days=30)
-        elif timeframe == "quarter":
-            start_date = today - timedelta(days=91)
-        elif timeframe == "year":
-            start_date = today - timedelta(days=365)
-        else:
-            return Response({'error': 'Invalid Timeframe'}, status=400)
+class TopicInterestView(APIView):
+    def get(self, request):
+
+        start_iso = request.GET.get("start")
+        end_iso = request.GET.get("end")
+
+        if not start_iso or not end_iso:
+            return Response({"error": "start or end of timeframe required"}, status=400)
         
+        start_iso = start_iso.split("Z")[0]
+        end_iso = end_iso.split("Z")[0]
+
+        start_date = datetime.fromisoformat(start_iso)
+        end_date = datetime.fromisoformat(end_iso)
+
         data = {}
 
         posts = CommunityPost.objects.filter(
             created_at__date__gte = start_date,
+            created_at__date__lt = end_date,
         ).values("topic__name").annotate(count=Count("id"))
         for item in posts:
             topic = item["topic__name"]
@@ -183,6 +227,7 @@ class TopicInterestView(APIView):
 
         appointments = Appointment.objects.filter(
             scheduled_for__date__gte = start_date,
+            scheduled_for__date__lt = end_date,
         ).values("appointment_type").annotate(count=Count("id"))
         for item in appointments:
             topic = item["appointment_type"]
@@ -190,6 +235,7 @@ class TopicInterestView(APIView):
 
         courses = UserCourseEnrollment.objects.filter(
             enrolled_at__date__gte = start_date,
+            enrolled_at__date__lt = end_date,
         ).values("course__category").annotate(count=Count("id"))
         for item in courses:
             topic = item["course__category"]
@@ -197,17 +243,18 @@ class TopicInterestView(APIView):
 
         chats = AIChatSession.objects.filter(
             start_time__date__gte = start_date,
+            start_time__date__lt = end_date,
         ).values("detected_topic").annotate(count=Count("id"))
         for item in chats:
             topic = item["detected_topic"]
             data[topic] = data.get(topic, 0) + item["count"]
 
-        chartData = [
+        chart_data = [
             {"name": key, "value": value}
             for key, value in data.items()
         ]
 
-        return Response(chartData)
+        return Response(chart_data)
 
 
 # ==========================================

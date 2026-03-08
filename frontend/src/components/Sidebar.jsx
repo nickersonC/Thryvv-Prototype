@@ -9,7 +9,7 @@ import coursesIcon from "../assets/vectors/course.svg";
 import chatIcon from "../assets/vectors/chatbot.svg";
 import usersIcon from "../assets/vectors/users.svg";
 
-export default function Sidebar() {
+export default function Sidebar({ isOpen, onClose }) {
   const location = useLocation();
   
   const navItems = [
@@ -27,38 +27,45 @@ export default function Sidebar() {
   };
 
   return (
-    <aside className="sidebar">
-      <div className="logo">
-        <img src={logoIcon} alt="Thrivv Logo" className="logo-icon" />
-      </div>
-
-      <nav className="nav-menu">
-        <div className="nav-section">
-          <span className="nav-label">MAIN</span>
-          {navItems.map((item, index) => (
-            <Link 
-              key={index}
-              to={item.path} 
-              className={`nav-item ${isActive(item.path) ? 'active' : ''}`}
-            >
-              <span className="nav-icon">
-                <img src={item.icon} alt="" width="20" height="20" />
-              </span>
-              <span>{item.label}</span>
-              {item.hasArrow && <span className="nav-arrow">›</span>}
-            </Link>
-          ))}
+    <>
+      {isOpen && <div className="sidebar-overlay" onClick={onClose} />}
+      
+      <aside className={`sidebar ${isOpen ? 'sidebar--open' : ''}`}>
+        <div className="logo">
+          <img src={logoIcon} alt="Thrivv Logo" className="logo-icon" />
         </div>
-      </nav>
 
-      <div className="user-profile">
-        <img src={communityIcon} alt="User" className="user-avatar" />
-        <div className="user-info">
-          <div className="user-name">Alex Chen</div>
-          <div className="user-role">HR Director</div>
+        <nav className="sidebar-nav">
+          <div className="nav-section">
+            <span className="nav-label">MAIN</span>
+            {navItems.map((item, index) => (
+              <Link
+                key={index}
+                to={item.path}
+                className={`nav-item ${isActive(item.path) ? 'active' : ''}`}
+                onClick={onClose}
+              >
+                <span className="nav-icon">
+                  <img src={item.icon} alt="" width="20" height="20" />
+                </span>
+                <span>{item.label}</span>
+                {item.hasArrow && <span className="nav-arrow">›</span>}
+              </Link>
+            ))}
+          </div>
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="user-profile">
+            <img src={communityIcon} alt="User" className="user-avatar" />
+            <div className="user-info">
+              <div className="user-name">Alex Chen</div>
+              <div className="user-role">HR Director</div>
+            </div>
+            <button className="user-menu-toggle">›</button>
+          </div>
         </div>
-        <button className="user-menu-toggle">›</button>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }
