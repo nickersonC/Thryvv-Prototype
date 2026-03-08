@@ -7,7 +7,7 @@ export const fetchMoodScore = async (
   //TODO
   //Actual fetch goes here
   const randomValue = Math.floor(Math.random() * 101);
-  return { title: "Mood Score", value: randomValue };
+  return { title: "Mood Score", change: randomValue, value: randomValue };
 };
 
 export const fetchBPSScore = async (
@@ -16,7 +16,7 @@ export const fetchBPSScore = async (
   //TODO
   //Actual fetch goes here
   const randomValue = Math.floor(Math.random() * 101);
-  return { title: "BPS Score", value: randomValue };
+  return { title: "BPS Score", change: randomValue, value: randomValue };
 };
 
 export const fetchStepsScore = async (
@@ -25,7 +25,7 @@ export const fetchStepsScore = async (
   //TODO
   //Actual fetch goes here
   const randomValue = Math.floor(Math.random() * 101);
-  return { title: "Steps Score", value: randomValue };
+  return { title: "Steps Score", change: randomValue, value: randomValue };
 };
 
 export const fetchEngagementScore = async (
@@ -34,7 +34,7 @@ export const fetchEngagementScore = async (
   //TODO
   //Actual fetch goes here
   const randomValue = Math.floor(Math.random() * 101);
-  return { title: "Engagement Score", value: randomValue };
+  return { title: "Engagement Score", change: randomValue, value: randomValue };
 };
 
 export const fetchCourseCompletionScore = async (
@@ -43,5 +43,9 @@ export const fetchCourseCompletionScore = async (
   //TODO
   //Actual fetch goes here
   const randomValue = Math.floor(Math.random() * 101);
-  return { title: "Course Completion Score", value: randomValue };
+  return {
+    title: "Course Completion Score",
+    change: randomValue,
+    value: randomValue,
+  };
 };
