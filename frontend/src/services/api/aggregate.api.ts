@@ -65,11 +65,17 @@ const fetchAggregateMetric = async (
   };
 };
 
-export const fetchMoodScore = async (
-  range: TimeInterval,
-): Promise<AggregateData> => {
-  return fetchAggregateMetric(range, "sentiment_score", "Mood Score");
-};
+export const fetchEngagementScore = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "engagement_score", "Engagement Score");
+
+export const fetchMoodScore = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "overall_mood", "Mood Score");
+
+export const fetchActiveUsers = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "active_users", "Active Users");
+
+export const fetchCourseCompletionScore = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "course_completion", "Course Completion Score");
 
 export const fetchBPSScore = async (
   range: TimeInterval,
@@ -83,18 +89,3 @@ export const fetchStepsScore = async (
   return fetchAggregateMetric(range, "steps_count", "Steps Score");
 };
 
-export const fetchEngagementScore = async (
-  range: TimeInterval,
-): Promise<AggregateData> => {
-  return fetchAggregateMetric(range, "engagement_score", "Engagement Score");
-};
-
-export const fetchCourseCompletionScore = async (
-  range: TimeInterval,
-): Promise<AggregateData> => {
-  return fetchAggregateMetric(
-    range,
-    "course_completion",
-    "Course Completion Score",
-  );
-};

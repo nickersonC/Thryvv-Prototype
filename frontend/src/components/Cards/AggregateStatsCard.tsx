@@ -1,5 +1,8 @@
 import { Card, Text, Group, Loader } from "@mantine/core";
-import "./AggregateStatsCard.css";
+import "../../App.css";
+import pie from "../../assets/vectors/pie.svg";
+import uparrow from "../../assets/vectors/uparrow.svg";
+import downarrow from "../../assets/vectors/downarrow.svg";
 
 type AggregateStatsCardProps = {
   title?: string;
@@ -7,6 +10,7 @@ type AggregateStatsCardProps = {
   change?: number | null;
   loading?: boolean;
   icon?: string | null;
+  unit?: string;
 };
 
 export default function AggregateStatsCard({
@@ -15,6 +19,7 @@ export default function AggregateStatsCard({
   change = null,
   loading = false,
   icon = null,
+  unit = "%",
 }: AggregateStatsCardProps) {
   return (
     <Card
@@ -26,13 +31,7 @@ export default function AggregateStatsCard({
     >
       <Group align="flex-start" gap="md" mb="md">
         <div className="aggregate-stats-icon">
-          {icon ? (
-            <img src={icon} alt={title} className="aggregate-stats-svg" />
-          ) : (
-            <svg viewBox="0 0 24 24" fill="white" className="aggregate-stats-svg">
-              <path d="M12 2a10 10 0 1 0 10 10A10.011 10.011 0 0 0 12 2zm1 17.93V20a8 8 0 0 1-7.938-7H5a10 10 0 0 0 8 9.93z" />
-            </svg>
-          )}
+          <img src={pie} alt="Pie Chart" />
         </div>
 
         <div>
@@ -44,7 +43,7 @@ export default function AggregateStatsCard({
             {loading ? (
               <Loader size="sm" />
             ) : value != null ? (
-              `${value}%`
+              `${value}${unit}`
             ) : (
               <Text size="sm" c="dimmed">
                 No data
@@ -65,19 +64,11 @@ export default function AggregateStatsCard({
             const changeColor = isPositive ? "#22c55e" : "#ef4444";
             return (
               <>
-                <svg
-                  className="aggregate-stats-arrow"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke={changeColor}
-                  strokeWidth={2.5}
-                  style={{
-                    transform: isPositive ? "none" : "rotate(180deg) scaleX(-1)",
-                    transition: "transform 0.2s",
-                  }}
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                </svg>
+            <img
+              src={isPositive ? uparrow : downarrow}
+              alt={isPositive ? "Increase" : "Decrease"}
+              className="aggregate-stats-arrow"
+            />
                 <Text fw={600} className="aggregate-stats-change" style={{ color: changeColor }}>
                   {isPositive ? "+" : ""}
                   {change}%
@@ -86,6 +77,7 @@ export default function AggregateStatsCard({
             );
           })()
         ) : (
+          
           <Text c="dimmed" size="sm">
             No comparison data
           </Text>
