@@ -1,0 +1,62 @@
+:root {
+  /* Brand Colors */
+  --color-primary:       #6B9F5E;
+  --color-primary-light: #8BC77D;
+  --color-primary-dark:  #5F891B;
+
+  /* Accent Colors */
+  --color-green:  #79E0C8;
+  --color-pink:   #E65889;
+  --color-purple: #8A86E1;
+
+  /* Severity */
+  --color-low:      #6DCDB3;
+  --color-moderate: #F3A161;
+  --color-high:     #E76E51;
+
+  /* Surfaces */
+  --color-bg-main:    #FFFFFF;
+  --color-bg-card:    #FFFFFF;
+  --color-bg-sidebar: #F9FAFB;
+  --color-bg-hover:   #F1F3F5;
+  --color-bg-active:  #E8F5E6;
+
+  /* Text */
+  --color-text-primary:   #000016;
+  --color-text-secondary: #2A3A0B;
+  --color-text-tertiary:  #5C6682;
+
+  /* Borders */
+  --color-border:       #E8E9EB;
+  --color-border-light: #EEF0F1;
+
+  /* Shadows */
+  --shadow-sm:   0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md:   0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+  --shadow-lg:   0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.04);
+
+  /* Typography */
+  --font: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Spacing Scale */
+  --spacing-xs:  0.5rem;
+  --spacing-sm:  0.75rem;
+  --spacing-md:  1rem;
+  --spacing-lg:  1.5rem;
+  --spacing-xl:  2rem;
+  --spacing-2xl: 3rem;
+
+  /* Border Radius */
+  --radius: 10px;
+  --radius-search: 64px;
+
+  /* Layout */
+  --sidebar-width:  256px;
+  --header-height:  64px;
+
+  /* Transitions */
+  --transition-fast: 0.15s ease;
+  --transition-base: 0.2s ease;
+  --transition-slow: 0.3s ease;
+}

@@ -1,5 +1,5 @@
 import { Card, Text, Group, Loader } from "@mantine/core";
-import "../../App.css";
+import "../../styles/index.css";
 import pie from "../../assets/vectors/pie.svg";
 import uparrow from "../../assets/vectors/uparrow.svg";
 import downarrow from "../../assets/vectors/downarrow.svg";

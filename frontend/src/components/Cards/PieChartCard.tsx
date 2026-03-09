@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Card, Text, Stack, Group, Box } from "@mantine/core";
 import { DonutChart } from "@mantine/charts";
-import "../../App.css";
+import "../../styles/index.css";
 import { PieSlice } from "../../types/piechart";
 
 const COLOURS = [

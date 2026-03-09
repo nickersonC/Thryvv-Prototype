@@ -4,7 +4,7 @@ import logoIcon from "../assets/vectors/logo.svg";
 import overviewIcon from "../assets/vectors/overview.svg";
 import calendarIcon from "../assets/vectors/calendar.svg";
 import communityIcon from "../assets/vectors/community.svg";
-import trackerIcon from "../assets/vectors/tracker.svg";
+import physicalIcon from "../assets/vectors/tracker.svg";
 import coursesIcon from "../assets/vectors/course.svg";
 import chatIcon from "../assets/vectors/chatbot.svg";
 import usersIcon from "../assets/vectors/users.svg";
@@ -16,7 +16,7 @@ export default function Sidebar({ isOpen, onClose }) {
     { icon: overviewIcon, label: 'Overview', path: '/', hasArrow: true },
     { icon: calendarIcon, label: 'Sentiments Insights', path: '/sentiments' },
     { icon: communityIcon, label: 'Community Insights', path: '/community' },
-    { icon: trackerIcon, label: 'Tracker Insights', path: '/tracker' },
+    { icon: physicalIcon, label: 'Physical Insights', path: '/physical' },
     { icon: coursesIcon, label: 'Courses Management', path: '/courses' },
     { icon: chatIcon, label: 'AI chat', path: '/ai-chat' },
     { icon: usersIcon, label: 'Manage Users', path: '/users' },
