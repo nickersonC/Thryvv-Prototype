@@ -75,6 +75,8 @@ const Dashboard = ({
           change={moodData?.change ?? null}
           loading={moodLoading}
           unit="/10"
+          icon={"heart"}
+          iconBgColour="#E65889"
         />
         <AggregateStatsCard
           title="Active Users"
@@ -82,12 +84,14 @@ const Dashboard = ({
           change={activeUsersData?.change ?? null}
           loading={activeUsersLoading}
           unit="%"
+          iconBgColour="#8A86E1"
         />
         <AggregateStatsCard
           title="Course Completion"
           value={courseCompletionData?.value ?? null}
           change={courseCompletionData?.change ?? null}
           loading={courseCompletionLoading}
+          icon={"book"}
         />
       </div>
 
