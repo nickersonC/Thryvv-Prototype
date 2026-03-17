@@ -13,7 +13,7 @@ import {
   BurnoutSegment,
   BurnoutSeriesKey,
 } from "../../types/burnoutRisk";
-import "../../App.css";
+import "../../styles/index.css";
 
 const colors: Record<BurnoutSeriesKey, string> = {
   low: "#6DCDB3",
