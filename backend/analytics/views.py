@@ -998,6 +998,9 @@ class WellnessScoreProportionsView(APIView):
         for item in chart_data:
             item.pop("sort_key")
 
+        peak_high = max((item['high'] for item in chart_data), default=0)
+        alert_text = 'Negative wellness segment spiked above 40%' if peak_high > 40 else None
+
         return Response({
             "chart_data": chart_data,
             "segments": [
@@ -1005,5 +1008,5 @@ class WellnessScoreProportionsView(APIView):
                 {"key": "moderate", "label": "Medium", "value": 0},
                 {"key": "high", "label": "Negative", "value": 0},
             ],
-            "alert_text": ""
+            "alert_text": alert_text
         })
