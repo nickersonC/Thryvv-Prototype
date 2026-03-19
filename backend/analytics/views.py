@@ -901,66 +901,102 @@ class WellnessScoreProportionsView(APIView):
                 pass
         return None
 
+    def _parse_date(self, value):
+        return datetime.strptime(value, "%Y-%m-%d").date()
+
     def get(self, request):
+        raw_start = request.query_params.get("start_date") or request.query_params.get("start")
+        raw_end = request.query_params.get("end_date") or request.query_params.get("end")
+        granularity = (request.query_params.get("granularity") or "month").lower()
+
+        if not raw_start or not raw_end:
+            return Response({"error": "start_date and end_date are required"}, status=400)
+
+        start_date = self._parse_date(raw_start)
+        end_date = self._parse_date(raw_end)
+
         company = self._resolve_company(request)
 
-        start_date = request.query_params.get("start_date")
-        end_date = request.query_params.get("end_date")
-
-        if not start_date or not end_date:
-            return Response(
-                {"error": "start date and end date are required."},
-                status=400
-            )
-
         qs = BaselineCheckIn.objects.filter(
-            checkin_timestamp__range=(start_date, end_date)
+            checkin_timestamp__date__gte=start_date,
+            checkin_timestamp__date__lte=end_date
         )
 
         if company:
             qs = qs.filter(user__company=company)
 
-        qs = qs.annotate(
-            score=(
-                (F("energy_level") * 0.5) +
-                ((10 - F("stress_level")) * 0.5)
+        if granularity == 'year':
+            period_field = TruncMonth
+        else:
+            period_field = TruncDay
+
+        rows = (
+            qs.annotate(
+                period=period_field("checkin_timestamp"),
+                score=(
+                    (F("energy_level") * 0.5) +
+                    ((10 - F("stress_level")) * 0.5)
+                )
             )
-        ).annotate(
-            day=TruncDate("checkin_timestamp")
+            .values("period", "score")
+            .annotate(total=Count("id"))
+            .order_by("period")
         )
 
-        grouped = {}
+        def normalize(p):
+            return p.date() if hasattr(p, "date") else p
 
-        for row in qs.values("day", "score"):
-            day = row["day"].strftime("%d %b")
+        periods = []
+        cursor = start_date
 
-            if day not in grouped:
-                grouped[day] = {"low": 0, "moderate": 0, "high": 0, "total": 0}
+        if granularity == "year":
+            cursor = start_date.replace(day=1)
+            end_cursor = end_date.replace(day=1)
 
-            score = row["score"]
+            while cursor <= end_cursor:
+                periods.append(cursor)
+                cursor = (cursor + timedelta(days=32)).replace(day=1)
+        else:
+            while cursor <= end_date:
+                periods.append(cursor)
+                cursor += timedelta(days=1)
+
+        buckets = {
+            p: {"low": 0, "moderate": 0, "high": 0}
+            for p in periods
+        }
+
+        for r in rows:
+            period = normalize(r["period"])
+            score = r["score"]
+
+            if period not in buckets:
+                continue
 
             if score < 4:
-                grouped[day]["high"] += 1
+                buckets[period]["high"] += 1
             elif score < 7:
-                grouped[day]["moderate"] += 1
+                buckets[period]["moderate"] += 1
             else:
-                grouped[day]["low"] += 1
-
-            grouped[day]["total"] += 1
+                buckets[period]["low"] += 1
 
         chart_data = []
 
-        for day, data in grouped.items():
-            total = data["total"]
+        for p in periods:
+            values = buckets[p]
+            total = sum(values.values()) or 1
 
             chart_data.append({
-                "month": day,
-                "low": round(data["low"] / total * 100),
-                "moderate": round(data["moderate"] / total * 100),
-                "high": round(data["high"] / total * 100),
+                "month": p.strftime("%b %Y" if granularity == "year" else "%d %b"),
+                "low": round(values["low"] / total * 100),
+                "moderate": round(values["moderate"] / total * 100),
+                "high": round(values["high"] / total * 100),
+                "sort_key": period
             })
 
-        chart_data.sort(key=lambda x: x["month"])
+        chart_data.sort(key=lambda x: x["sort_key"])
+        for item in chart_data:
+            item.pop("sort_key")
 
         return Response({
             "chart_data": chart_data,
