@@ -18,6 +18,7 @@ from .models import (
     DailyWellnessMetric,
     PhysicalActivityMetric,
     BaselineCheckIn,
+    BaselineCheckInEmotion,
     SentimentLog,
     Company,
     EndUser,
@@ -885,7 +886,7 @@ class BurnoutAssessmentViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(assessments, many=True)
         return Response(serializer.data)
 
-class WellnessScoreProportionsView(APIView):
+class MoodProportionsView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
@@ -917,28 +918,22 @@ class WellnessScoreProportionsView(APIView):
 
         company = self._resolve_company(request)
 
-        qs = BaselineCheckIn.objects.filter(
-            checkin_timestamp__date__gte=start_date,
-            checkin_timestamp__date__lte=end_date
+        qs = BaselineCheckInEmotion.objects.filter(
+            checkin__checkin_timestamp__date__gte=start_date,
+            checkin__checkin_timestamp__date__lte=end_date
         )
 
         if company:
-            qs = qs.filter(user__company=company)
+            qs = qs.filter(checkin__user__company=company)
 
-        if granularity == 'year':
-            period_field = TruncMonth
-        else:
-            period_field = TruncDay
+        period_field = TruncMonth if granularity == 'year' else TruncDay
 
         rows = (
             qs.annotate(
-                period=period_field("checkin_timestamp"),
-                score=(
-                    (F("energy_level") * 0.5) +
-                    ((10 - F("stress_level")) * 0.5)
-                )
+                period=period_field("checkin__checkin_timestamp"),
+                category=F("emotion__category")
             )
-            .values("period", "score")
+            .values("period", "category")
             .annotate(total=Count("id"))
             .order_by("period")
         )
@@ -966,19 +961,24 @@ class WellnessScoreProportionsView(APIView):
             for p in periods
         }
 
+        CATEGORY_MAP = {
+            "positive": "low",
+            "neutral": "moderate",
+            "negative": "high",
+        }
+
         for r in rows:
             period = normalize(r["period"])
-            score = r["score"]
+            category = r["category"]
 
             if period not in buckets:
                 continue
 
-            if score < 4:
-                buckets[period]["high"] += 1
-            elif score < 7:
-                buckets[period]["moderate"] += 1
-            else:
-                buckets[period]["low"] += 1
+            segment = CATEGORY_MAP.get(category)
+            if not segment:
+                continue
+
+            buckets[period][segment] += r["total"]
 
         chart_data = []
 
@@ -991,21 +991,22 @@ class WellnessScoreProportionsView(APIView):
                 "low": round(values["low"] / total * 100),
                 "moderate": round(values["moderate"] / total * 100),
                 "high": round(values["high"] / total * 100),
-                "sort_key": period
+                "sort_key": p
             })
 
         chart_data.sort(key=lambda x: x["sort_key"])
+
         for item in chart_data:
             item.pop("sort_key")
 
         peak_high = max((item['high'] for item in chart_data), default=0)
-        alert_text = 'Negative wellness segment spiked above 40%' if peak_high > 40 else None
+        alert_text = 'Negative mood spiked above 30%' if peak_high > 30 else None
 
         return Response({
             "chart_data": chart_data,
             "segments": [
                 {"key": "low", "label": "Positive", "value": 0},
-                {"key": "moderate", "label": "Medium", "value": 0},
+                {"key": "moderate", "label": "Neutral", "value": 0},
                 {"key": "high", "label": "Negative", "value": 0},
             ],
             "alert_text": alert_text

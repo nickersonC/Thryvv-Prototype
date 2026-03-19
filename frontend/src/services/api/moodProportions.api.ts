@@ -1,20 +1,20 @@
 import { TimeInterval } from "../../types/timeInterval";
 import {
-  WellnessScoreData,
-  WellnessScoreSummaryResponse,
-} from "../../types/wellnessScores";
+  BurnoutRiskData,
+  BurnoutRiskSummaryResponse,
+} from "../../types/burnoutRisk";
 import { requestJson } from "./client.api";
 
 const toISODate = (date: Date) => date.toISOString().split("T")[0];
 
-export const fetchWellnessScoreData = async (
+export const fetchMoodProportionData = async (
   range: TimeInterval,
-): Promise<WellnessScoreData> => {
+): Promise<BurnoutRiskData> => {
   const inclusiveEnd = new Date(range.end);
   inclusiveEnd.setDate(inclusiveEnd.getDate() - 1);
 
-  const payload = await requestJson<WellnessScoreSummaryResponse>(
-    "/wellness-scores-summary/",
+  const payload = await requestJson<BurnoutRiskSummaryResponse>(
+    "/mood-proportion-data/",
     {
       authRequired: false,
       includeAuthHeader: true,

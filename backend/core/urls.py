@@ -30,7 +30,7 @@ from analytics.views import (
     DailyAggregateViewSet,
     BurnoutRiskLevelViewSet,
     BurnoutAssessmentViewSet,
-    WellnessScoreProportionsView
+    MoodProportionsView
 )
 
 router = DefaultRouter()
@@ -50,5 +50,5 @@ urlpatterns = [
     path('api/participation-trends/', ParticipationTrendsView.as_view(), name='participation-trends'),
     path('api/', include(router.urls)),
     path('api/topics', TopicInterestView.as_view(), name='topics-data'),
-    path('api/wellness-scores-summary/', WellnessScoreProportionsView.as_view(), name='wellness-score-summary')
+    path('api/mood-proportion-data/', MoodProportionsView.as_view(), name='mood-proportion-data')
 ]
