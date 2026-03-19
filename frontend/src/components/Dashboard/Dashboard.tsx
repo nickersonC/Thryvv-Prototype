@@ -1,133 +1,94 @@
 import React, { useMemo } from "react";
-import AggregateStatsCard from "../Cards/AggregateStatsCard";
 import TimeSelectorNav from "../TimeSelectorNav/TimeSelectorNav";
-import PieChartCard from "../Cards/PieChartCard";
-import TrendingKeywordCard from "../Cards/TrendingKeywordCard";
-import BurnoutRiskCard from "../Cards/BurnoutRiskCard";
-import LineChartCard from "../Cards/LineChartCard";
 import { useTimeInterval } from "../../context/TimeInterval.context";
-import {
-  useCourseCompletionQuery,
-  useEngagementQuery,
-  useMoodQuery,
-  useActiveUsersQuery,
-} from "../../services/queries/aggregate.query";
-import { useTopicInterestQuery } from "../../services/queries/piechart.query";
-import { useTrendingKeywordQuery } from "../../services/queries/trendingKeyword.query";
-import { useParticipationTrendsQuery } from "../../services/queries/participationTrends.query";
-import { useBurnoutRiskQuery } from "../../services/queries/burnoutRisk.query";
 
-interface DashboardProps {
-  title?: string;
-  filters?: string[];
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+/** A single card within a section */
+export interface DashboardSlot {
+  key: string;
+  node: React.ReactNode;
 }
 
-const Dashboard = ({
-  title = "Welcome Alex",
-  filters = ["All", "Today", "Week", "Month"],
-}: DashboardProps) => {
-  const { setTimeInterval } = useTimeInterval();
-  const { data: engagementData, isLoading: engagementLoading } =
-    useEngagementQuery();
-  const { data: moodData, isLoading: moodLoading } = useMoodQuery();
-  const { data: activeUsersData, isLoading: activeUsersLoading } = useActiveUsersQuery();
-  const { data: courseCompletionData, isLoading: courseCompletionLoading } =
-    useCourseCompletionQuery();
-  const { data: topicInterestData, isLoading: topicInterestLoading } =
-    useTopicInterestQuery();
-  const { data: trendingKeywordsData, isLoading: trendingKeywordsLoading } =
-    useTrendingKeywordQuery();
-  const { data: participationData, isLoading: participationLoading } =
-    useParticipationTrendsQuery();
-  const { data: burnoutRiskData, isLoading: burnoutRiskLoading } =
-    useBurnoutRiskQuery();
+/**
+ * A layout region on the dashboard.
+ *
+ * - `key`       — unique id for the section
+ * - `className` — CSS grid class controlling how cards are arranged
+ * - `slots`     — cards rendered inside this region
+ *
+ * Common className values (add more in your CSS as needed):
+ *   "stats-grid"             4-column stat cards
+ *   "charts-grid"            2-column charts
+ *   "keyword-burnout-grid"   2-column bottom row
+ *   "full-width-grid"        single full-width card
+ */
+export interface DashboardSection {
+  key: string;
+  className: string;
+  slots: DashboardSlot[];
+  style?: React.CSSProperties;
+}
 
-  const minSelectableDate = useMemo(() => new Date(2016, 0, 1), []);
-  const maxSelectableDate = useMemo(() => new Date(), []);
+export interface DashboardSkeletonProps {
+  title?: string;
+  sections?: DashboardSection[];
+  minSelectableDate?: Date;
+  maxSelectableDate?: Date;
+  initialGranularity?: "day" | "week" | "month" | "year";
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  onIntervalChange?: (interval: unknown) => void;
+}
+
+// ─── Component ────────────────────────────────────────────────────────────────
+
+const DashboardSkeleton = ({
+  title = "Welcome",
+  sections = [],
+  minSelectableDate,
+  maxSelectableDate,
+  initialGranularity = "month",
+  weekStartsOn = 1,
+  onIntervalChange,
+}: DashboardSkeletonProps) => {
+  const { setTimeInterval } = useTimeInterval();
+
+  const defaultMin = useMemo(() => new Date(2016, 0, 1), []);
+  const defaultMax = useMemo(() => new Date(), []);
+
+  const handleIntervalChange = (interval: unknown) => {
+    setTimeInterval(interval);
+    onIntervalChange?.(interval);
+  };
 
   return (
     <div className="page-container">
-      {/* Welcome Section */}
+      {/* ── Header ──────────────────────────────────────────────────────────── */}
       <section className="page-title-section">
         <h2 className="page-title">{title}</h2>
         <div className="view-filters">
           <TimeSelectorNav
-            startDate={minSelectableDate}
-            endDate={maxSelectableDate}
-            initialGranularity="month"
-            weekStartsOn={1}
-            onIntervalChange={setTimeInterval}
+            startDate={minSelectableDate ?? defaultMin}
+            endDate={maxSelectableDate ?? defaultMax}
+            initialGranularity={initialGranularity}
+            weekStartsOn={weekStartsOn}
+            onIntervalChange={handleIntervalChange}
           />
         </div>
       </section>
 
-      {/* Stats Grid */}
-      <div className="stats-grid">
-        <AggregateStatsCard
-          title="Engagement Rate"
-          value={engagementData?.value ?? null}
-          change={engagementData?.change ?? null}
-          loading={engagementLoading}
-        />
-        <AggregateStatsCard
-          title="Overall Mood"
-          value={moodData?.value ?? null}
-          change={moodData?.change ?? null}
-          loading={moodLoading}
-          unit="/10"
-        />
-        <AggregateStatsCard
-          title="Active Users"
-          value={activeUsersData?.value ?? null}
-          change={activeUsersData?.change ?? null}
-          loading={activeUsersLoading}
-          unit="%"
-        />
-        <AggregateStatsCard
-          title="Course Completion"
-          value={courseCompletionData?.value ?? null}
-          change={courseCompletionData?.change ?? null}
-          loading={courseCompletionLoading}
-        />
-      </div>
-
-      {/* Charts Grid */}
-      <div className="charts-grid">
-        <LineChartCard
-          title="Participation Trends"
-          chartData={participationData?.chartData ?? []}
-          segments={participationData?.segments ?? []}
-          alertText={participationData?.alertText}
-          loading={participationLoading}
-        />
-        <PieChartCard
-          title="Topic Interest Snapshot"
-          data={topicInterestData ?? []}
-          loading={topicInterestLoading}
-        />
-      </div>
-
-      {/* Keywords Section */}
-      <div className="keyword-burnout-grid">
-        <div className="keywords-section">
-          <TrendingKeywordCard
-            title="Trending Keywords"
-            keywords={trendingKeywordsData ?? []}
-            loading={trendingKeywordsLoading}
-          />
-        </div>
-        <div className="burnout-section">
-          <BurnoutRiskCard
-            title="Burnout Risk"
-            chartData={burnoutRiskData?.chartData ?? []}
-            segments={burnoutRiskData?.segments ?? []}
-            alertText={burnoutRiskData?.alertText}
-            loading={burnoutRiskLoading}
-          />
-        </div>
-      </div>
+      {/* ── Sections (fully freeform) ────────────────────────────────────────── */}
+      {sections.map(({ key, className, slots, style }) =>
+        slots.length > 0 ? (
+          <div key={key} className={className} style={style}>
+            {slots.map(({ key: slotKey, node }) => (
+              <React.Fragment key={slotKey}>{node}</React.Fragment>
+            ))}
+          </div>
+        ) : null
+      )}
     </div>
   );
 };
 
-export default Dashboard;
+export default DashboardSkeleton;
