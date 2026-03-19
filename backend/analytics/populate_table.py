@@ -298,8 +298,8 @@ def seed_static_entities(users, days):
                     enrolled_at=historical_enrolled_at,
                 )
 
-        # Community posts over time.
-        post_count = random.randint(8, 20)
+        # Community posts over time — enough to exceed 20/month anonymity threshold.
+        post_count = random.randint(18, 35)
         for _ in range(post_count):
             p_day = start_day + timedelta(days=random.randint(0, days - 1))
             topic = random.choice(topics)
@@ -529,7 +529,9 @@ def generate_longitudinal_data(users, days):
                 burnout_count += 1
 
             # Keep community posting active and trending.
-            post_probability = 0.03 + 0.03 * max(signals["social"], 0)
+            # Month variation: posting peaks mid-year, dips at year boundaries
+            month_post_factor = 1.0 + 0.35 * math.sin((2 * math.pi * (day.month - 3)) / 12.0)
+            post_probability = (0.06 + 0.04 * max(signals["social"], 0)) * month_post_factor
             if weekday in (1, 2, 3):
                 post_probability += 0.02
             if random.random() < post_probability and topics:
@@ -592,15 +594,38 @@ def generate_longitudinal_data(users, days):
                     message_count=random.randint(6, 35),
                 )
 
-            if has_post_interactions and all_posts and random.random() < 0.22:
-                target_post = random.choice(all_posts)
-                interaction_type = random.choices(["Like", "Comment"], weights=[0.72, 0.28], k=1)[0]
-                PostInteraction.objects.create(
-                    user=user,
-                    post=target_post,
-                    interaction_type=interaction_type,
-                    comment_body="Thanks for sharing this." if interaction_type == "Comment" else None,
-                )
+            if has_post_interactions and all_posts:
+                # Month-to-month variation: interaction volume swings ±40% by month
+                month_interaction_factor = 1.0 + 0.4 * math.sin((2 * math.pi * day.month) / 12.0 + day.year * 0.3)
+
+                # Views: most common interaction (~45% of users/day, varied by month)
+                view_probability = 0.45 * month_interaction_factor
+                if random.random() < view_probability:
+                    target_post = random.choice(all_posts)
+                    pi = PostInteraction.objects.create(
+                        user=user,
+                        post=target_post,
+                        interaction_type="view",
+                        comment_body=None,
+                    )
+                    PostInteraction.objects.filter(pk=pi.pk).update(
+                        created_at=random_dt_for_day(day, 8, 22),
+                    )
+
+                # Likes/Comments: less frequent (~25% of users/day, varied by month)
+                engage_probability = 0.25 * month_interaction_factor
+                if random.random() < engage_probability:
+                    target_post = random.choice(all_posts)
+                    interaction_type = random.choices(["like", "comment"], weights=[0.72, 0.28], k=1)[0]
+                    pi = PostInteraction.objects.create(
+                        user=user,
+                        post=target_post,
+                        interaction_type=interaction_type,
+                        comment_body="Thanks for sharing this." if interaction_type == "comment" else None,
+                    )
+                    PostInteraction.objects.filter(pk=pi.pk).update(
+                        created_at=random_dt_for_day(day, 8, 22),
+                    )
 
     # Seed events across date range after user behavior exists.
     event_titles = [
@@ -652,24 +677,30 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
     cursor = start_day.replace(day=1)
     stop = date.today().replace(day=1)
 
+    all_posts = list(CommunityPost.objects.all())
+    has_post_interactions = PostInteraction._meta.db_table in set(connection.introspection.table_names())
+
     while cursor <= stop:
         month_start = cursor
         month_end = add_one_month(cursor) - timedelta(days=1)
         if month_end > date.today():
             month_end = date.today()
 
+        # Month-to-month variation factor: swings between 0.7x and 1.3x
+        month_variation = 1.0 + 0.3 * math.sin((2 * math.pi * cursor.month) / 12.0 + cursor.year * 0.5)
+
         for company, _profile in companies_with_profiles:
             company_users = users_by_company.get(company.id, [])
             if not company_users:
                 continue
 
-            # Community posts floor.
+            # Community posts floor — need ≥25 per month (above 20 threshold).
             post_count = CommunityPost.objects.filter(
                 user__company=company,
                 created_at__date__gte=month_start,
                 created_at__date__lte=month_end,
             ).count()
-            min_posts = 6
+            min_posts = int(30 * month_variation)
             missing_posts = max(0, min_posts - post_count)
             for _ in range(missing_posts):
                 author = random.choice(company_users)
@@ -687,6 +718,32 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
                 CommunityPost.objects.filter(pk=post.pk).update(
                     created_at=timezone.make_aware(datetime.combine(post_day, time(12, 0, 0))),
                 )
+                all_posts.append(post)
+
+            # Post interactions floor — ensure views, likes, comments ≥25 each per month.
+            if has_post_interactions and all_posts:
+                month_days = max(1, (month_end - month_start).days + 1)
+
+                for itype, min_count_base in [("view", 40), ("like", 25), ("comment", 15)]:
+                    existing = PostInteraction.objects.filter(
+                        user__company=company,
+                        created_at__date__gte=month_start,
+                        created_at__date__lte=month_end,
+                        interaction_type=itype,
+                    ).count()
+                    min_count = int(min_count_base * month_variation)
+                    missing = max(0, min_count - existing)
+                    for _ in range(missing):
+                        actor = random.choice(company_users)
+                        int_day = month_start + timedelta(days=random.randint(0, month_days - 1))
+                        target_post = random.choice(all_posts)
+                        PostInteraction.objects.create(
+                            user=actor,
+                            post=target_post,
+                            interaction_type=itype,
+                            comment_body="Great insight, thanks!" if itype == "comment" else None,
+                            created_at=timezone.make_aware(datetime.combine(int_day, time(random.randint(8, 21), random.randint(0, 59), 0))),
+                        )
 
             # Enrollment + completion floor to avoid 0% slices.
             enrollment_count = UserCourseEnrollment.objects.filter(
@@ -694,7 +751,7 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
                 enrolled_at__date__gte=month_start,
                 enrolled_at__date__lte=month_end,
             ).count()
-            min_enrollments = 5
+            min_enrollments = int(12 * month_variation)
             missing_enrollments = max(0, min_enrollments - enrollment_count)
 
             # Keep at least some completed statuses per month.
@@ -704,7 +761,7 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
                 enrolled_at__date__lte=month_end,
                 status='Completed',
             ).count()
-            min_completed = 2
+            min_completed = 5
 
             for idx in range(missing_enrollments):
                 learner = random.choice(company_users)
@@ -741,13 +798,13 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
                     completed_at=completed_at,
                 )
 
-            # Burnout assessment floor.
+            # Burnout assessment floor — ≥25 per month for anonymity threshold.
             burnout_count = BurnoutAssessment.objects.filter(
                 user__company=company,
                 assessed_at__date__gte=month_start,
                 assessed_at__date__lte=month_end,
             ).count()
-            min_burnout = 5
+            min_burnout = int(25 * month_variation)
             missing_burnout = max(0, min_burnout - burnout_count)
             for _ in range(missing_burnout):
                 subject = random.choice(company_users)
