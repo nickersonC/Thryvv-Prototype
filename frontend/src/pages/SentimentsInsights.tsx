@@ -2,17 +2,23 @@ import React from "react";
 import DashboardSkeleton from "../components/Dashboard/Dashboard.tsx";
 import {
   AggregateStatsCard,
-  LineChartCard,
-  PieChartCard,
-  TrendingKeywordCard,
+  TrendLineChartCard,
   BurnoutRiskCard,
   DistributionCard,
 } from "../components/Cards";
 import { useSentimentDashboard } from "../services/hooks/useSentimentDashboard";
+import { SeriesConfig } from "../types/trendLineChart";
+
+const SENTIMENT_SERIES: SeriesConfig[] = [
+  { key: "energy",       label: "Energy Level",   color: "#79E0C8" },
+  { key: "sleepQuality", label: "Sleep Quality",   color: "#8A86E1" },
+  { key: "wellness",     label: "Wellness Score",  color: "#E65889" },
+];
 
 const SentimentInsights = () => {
   const {
     burnoutRisk,
+    sentimentTrends,
   } = useSentimentDashboard();
 
   return (
@@ -25,26 +31,26 @@ const SentimentInsights = () => {
           slots: [
             {
               key: "engagement",
-              node: <AggregateStatsCard 
-              title="Log Rate" 
+              node: <AggregateStatsCard
+              title="Log Rate"
               />,
             },
             {
               key: "wellness",
-              node: <AggregateStatsCard 
-              title="Average Wellness Level" 
+              node: <AggregateStatsCard
+              title="Average Wellness Level"
               />,
             },
             {
               key: "energy",
-              node: <AggregateStatsCard 
-              title="Average Energy Level" 
+              node: <AggregateStatsCard
+              title="Average Energy Level"
               />,
             },
             {
               key: "sleep",
-              node: <AggregateStatsCard 
-              title="Average Sleep Quality" 
+              node: <AggregateStatsCard
+              title="Average Sleep Quality"
               />,
             },
           ],
@@ -55,7 +61,15 @@ const SentimentInsights = () => {
           slots: [
             {
               key: "sentiment-trends",
-              node: <LineChartCard title="Sentiment Trends" />,
+              node: <TrendLineChartCard
+                title="Sentiment Trends"
+                subtitle="Energy, sleep & wellness over time"
+                series={SENTIMENT_SERIES}
+                chartData={sentimentTrends.data?.chartData ?? []}
+                segments={sentimentTrends.data?.segments ?? []}
+                alertText={sentimentTrends.data?.alertText}
+                loading={sentimentTrends.isLoading}
+              />,
             },
             {
               key: "sentiment-distribution",
@@ -69,15 +83,15 @@ const SentimentInsights = () => {
           slots: [
             {
               key: "mood",
-              node: <BurnoutRiskCard title="Mood Proportion" 
+              node: <BurnoutRiskCard title="Mood Proportion"
               />,
             },
             {
               key: "burnout",
-              node: <BurnoutRiskCard title="Burnout Risk" 
-              chartData={burnoutRisk.data?.chartData ?? []} 
-              segments={burnoutRisk.data?.segments ?? []} 
-              alertText={burnoutRisk.data?.alertText} 
+              node: <BurnoutRiskCard title="Burnout Risk"
+              chartData={burnoutRisk.data?.chartData ?? []}
+              segments={burnoutRisk.data?.segments ?? []}
+              alertText={burnoutRisk.data?.alertText}
               loading={burnoutRisk.isLoading} />,
             },
           ],

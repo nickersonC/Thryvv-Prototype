@@ -23,6 +23,8 @@ from analytics.views import (
     TopicInterestView,
     BurnoutRiskSummaryView,
     ParticipationTrendsView,
+    SentimentTrendsView,
+    CommunityTrendsView,
     EmotionViewSet,
     CompanyViewSet,
     BaselineCheckInViewSet,
@@ -47,6 +49,8 @@ urlpatterns = [
     path('api/aggregate-stats/', AggregateStatsView.as_view(), name='aggregate-stats'),
     path('api/burnout-risk-summary/', BurnoutRiskSummaryView.as_view(), name='burnout-risk-summary'),
     path('api/participation-trends/', ParticipationTrendsView.as_view(), name='participation-trends'),
+    path('api/sentiment-trends/', SentimentTrendsView.as_view(), name='sentiment-trends'),
+    path('api/community-trends/', CommunityTrendsView.as_view(), name='community-trends'),
     path('api/', include(router.urls)),
     path('api/topics', TopicInterestView.as_view(), name='topics-data'),
 ]

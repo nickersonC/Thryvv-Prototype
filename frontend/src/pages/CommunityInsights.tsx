@@ -2,15 +2,22 @@ import React from "react";
 import DashboardSkeleton from "../components/Dashboard/Dashboard.tsx";
 import {
   AggregateStatsCard,
-  LineChartCard,
+  TrendLineChartCard,
   PieChartCard,
   TrendingKeywordCard,
 } from "../components/Cards";
 import { useCommunityDashboard } from "../services/hooks/useCommunityDashboard";
+import { SeriesConfig } from "../types/trendLineChart";
+
+const COMMUNITY_SERIES: SeriesConfig[] = [
+  { key: "views",         label: "Views",             color: "#79E0C8" },
+  { key: "commentsLikes", label: "Comments / Likes",  color: "#8A86E1" },
+  { key: "posts",         label: "Posts",              color: "#E65889" },
+];
 
 const CommunityInsights = () => {
   const {
-    topicInterest, trendingKeywords,
+    topicInterest, trendingKeywords, communityTrends,
   } = useCommunityDashboard();
 
   return (
@@ -23,26 +30,25 @@ const CommunityInsights = () => {
           slots: [
             {
               key: "visit",
-              node: <AggregateStatsCard 
+              node: <AggregateStatsCard
               title="Visit Rate" />,
             },
             {
               key: "like-comment",
-              node: <AggregateStatsCard 
-              title="Like/Comment Rate" 
+              node: <AggregateStatsCard
+              title="Like/Comment Rate"
               />,
             },
             {
               key: "post",
-              node: <AggregateStatsCard 
-              title="Post Rate" 
+              node: <AggregateStatsCard
+              title="Post Rate"
               />,
             },
             {
               key: "total-post",
-              node: <AggregateStatsCard 
-              title="Total Posts" 
-
+              node: <AggregateStatsCard
+              title="Total Posts"
               />,
             },
           ],
@@ -53,14 +59,26 @@ const CommunityInsights = () => {
           slots: [
             {
               key: "community",
-              node: <LineChartCard 
-              title="Community Trends" 
+              node: <TrendLineChartCard
+                title="Community Trends"
+                subtitle="Views, engagement & posts over time"
+                series={COMMUNITY_SERIES}
+                chartData={communityTrends.data?.chartData ?? []}
+                segments={communityTrends.data?.segments ?? []}
+                alertText={communityTrends.data?.alertText}
+                loading={communityTrends.isLoading}
               />,
             },
             {
               key: "total-posting",
-              node: <LineChartCard 
-              title="Total Posting Distribution" 
+              node: <TrendLineChartCard
+                title="Total Posting Distribution"
+                subtitle="Post volume trends"
+                series={COMMUNITY_SERIES}
+                chartData={communityTrends.data?.chartData ?? []}
+                segments={communityTrends.data?.segments ?? []}
+                alertText={communityTrends.data?.alertText}
+                loading={communityTrends.isLoading}
               />,
             },
           ],
@@ -71,16 +89,16 @@ const CommunityInsights = () => {
           slots: [
             {
               key: "keywords",
-              node: <TrendingKeywordCard 
-              title="Trending Keywords" 
-              keywords={trendingKeywords.data ?? []} 
+              node: <TrendingKeywordCard
+              title="Trending Keywords"
+              keywords={trendingKeywords.data ?? []}
               loading={trendingKeywords.isLoading} />,
             },
             {
               key: "topic-interest",
-              node: <PieChartCard 
-              title="Topic Interest Snapshot" 
-              data={topicInterest.data ?? []} 
+              node: <PieChartCard
+              title="Topic Interest Snapshot"
+              data={topicInterest.data ?? []}
               loading={topicInterest.isLoading} />,
             },
           ],
@@ -89,6 +107,5 @@ const CommunityInsights = () => {
     />
   );
 };
-
 
 export default CommunityInsights;
