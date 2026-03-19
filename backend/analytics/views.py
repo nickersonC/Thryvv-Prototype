@@ -4,8 +4,8 @@ from rest_framework import status
 from django.contrib.auth import authenticate
 from rest_framework.permissions import AllowAny
 from rest_framework.authtoken.models import Token
-from django.db.models import Avg, Count
-from django.db.models.functions import TruncDay, TruncMonth
+from django.db.models import Avg, Count, F
+from django.db.models.functions import TruncDay, TruncMonth, TruncDate
 from datetime import date, datetime, timedelta
 from dateutil.relativedelta import relativedelta
 from django.core import signing
@@ -884,3 +884,90 @@ class BurnoutAssessmentViewSet(viewsets.ModelViewSet):
             '-assessment_timestamp')[:10]
         serializer = self.get_serializer(assessments, many=True)
         return Response(serializer.data)
+
+class WellnessScoreProportionsView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def _resolve_company(self, request):
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Token "):
+            raw_token = auth_header.split(" ", 1)[1].strip()
+            try:
+                payload = signing.loads(raw_token, salt="thryvv-company-auth")
+                company_id = payload.get("company_id")
+                return Company.objects.filter(id=company_id).first()
+            except Exception:
+                pass
+        return None
+
+    def get(self, request):
+        company = self._resolve_company(request)
+
+        start_date = request.query_params.get("start_date")
+        end_date = request.query_params.get("end_date")
+
+        if not start_date or not end_date:
+            return Response(
+                {"error": "start date and end date are required."},
+                status=400
+            )
+
+        qs = BaselineCheckIn.objects.filter(
+            checkin_timestamp__range=(start_date, end_date)
+        )
+
+        if company:
+            qs = qs.filter(user__company=company)
+
+        qs = qs.annotate(
+            score=(
+                (F("energy_level") * 0.5) +
+                ((10 - F("stress_level")) * 0.5)
+            )
+        ).annotate(
+            day=TruncDate("checkin_timestamp")
+        )
+
+        grouped = {}
+
+        for row in qs.values("day", "score"):
+            day = row["day"].strftime("%d %b")
+
+            if day not in grouped:
+                grouped[day] = {"low": 0, "moderate": 0, "high": 0, "total": 0}
+
+            score = row["score"]
+
+            if score < 4:
+                grouped[day]["high"] += 1
+            elif score < 7:
+                grouped[day]["moderate"] += 1
+            else:
+                grouped[day]["low"] += 1
+
+            grouped[day]["total"] += 1
+
+        chart_data = []
+
+        for day, data in grouped.items():
+            total = data["total"]
+
+            chart_data.append({
+                "month": day,
+                "low": round(data["low"] / total * 100),
+                "moderate": round(data["moderate"] / total * 100),
+                "high": round(data["high"] / total * 100),
+            })
+
+        chart_data.sort(key=lambda x: x["month"])
+
+        return Response({
+            "chart_data": chart_data,
+            "segments": [
+                {"key": "low", "label": "Positive", "value": 0},
+                {"key": "moderate", "label": "Medium", "value": 0},
+                {"key": "high", "label": "Negative", "value": 0},
+            ],
+            "alert_text": ""
+        })
