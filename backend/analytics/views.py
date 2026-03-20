@@ -26,6 +26,7 @@ from .models import (
     Emotion,
     BurnoutRiskLevel,
     BurnoutAssessment,
+    PostInteraction
 )
 
 from rest_framework import viewsets
@@ -87,6 +88,10 @@ class AggregateStatsView(APIView):
         'avg_wellness',
         'avg_energy',
         'avg_sleep',
+        'community_visitors',
+        'community_engagement',
+        'community_posters',
+        'community_total_posts',
     }
 
     # -----------------------------------------------------------------------
@@ -274,6 +279,83 @@ class AggregateStatsView(APIView):
             **filters).aggregate(avg=Avg('steps_count'))
         return result['avg']
 
+    def _community_visitors(self, company, start: date, end: date):
+        """% of active users who posted or interacted (liked/commented) in the window."""
+        user_filters = {'is_active': True}
+        if company:
+            user_filters['company'] = company
+        total_active = EndUser.objects.filter(**user_filters).count()
+        if total_active == 0:
+            return None
+
+        post_filters = {'created_at__date__gte': start,
+                        'created_at__date__lte': end}
+        interaction_filters = {
+            'created_at__date__gte': start, 'created_at__date__lte': end}
+        if company:
+            post_filters['user__company'] = company
+            interaction_filters['user__company'] = company
+
+        poster_ids = set(
+            CommunityPost.objects.filter(**post_filters)
+            .values_list('user_id', flat=True).distinct()
+        )
+        engager_ids = set(
+            PostInteraction.objects.filter(**interaction_filters)
+            .values_list('user_id', flat=True).distinct()
+        )
+        visitor_count = len(poster_ids | engager_ids)
+
+        return round((visitor_count / total_active) * 100, 2)
+
+    def _community_engagement(self, company, start: date, end: date):
+        """% of active users who liked or commented on a post in the window."""
+        user_filters = {'is_active': True}
+        if company:
+            user_filters['company'] = company
+        total_active = EndUser.objects.filter(**user_filters).count()
+        if total_active == 0:
+            return None
+
+        interaction_filters = {
+            'created_at__date__gte': start, 'created_at__date__lte': end}
+        if company:
+            interaction_filters['user__company'] = company
+
+        engager_count = (
+            PostInteraction.objects.filter(**interaction_filters)
+            .values('user_id').distinct().count()
+        )
+        return round((engager_count / total_active) * 100, 2)
+
+    def _community_posters(self, company, start: date, end: date):
+        """% of active users who created at least one post in the window."""
+        user_filters = {'is_active': True}
+        if company:
+            user_filters['company'] = company
+        total_active = EndUser.objects.filter(**user_filters).count()
+        if total_active == 0:
+            return None
+
+        post_filters = {'created_at__date__gte': start,
+                        'created_at__date__lte': end}
+        if company:
+            post_filters['user__company'] = company
+
+        poster_count = (
+            CommunityPost.objects.filter(**post_filters)
+            .values('user_id').distinct().count()
+        )
+        return round((poster_count / total_active) * 100, 2)
+
+    def _community_total_posts(self, company, start: date, end: date):
+        """Raw count of community posts created in the window."""
+        post_filters = {'created_at__date__gte': start,
+                        'created_at__date__lte': end}
+        if company:
+            post_filters['user__company'] = company
+        return CommunityPost.objects.filter(**post_filters).count()
+
     METRIC_DISPATCH = {
         'engagement_score': _engagement_score,
         'active_users':     _active_users,
@@ -283,6 +365,10 @@ class AggregateStatsView(APIView):
         'avg_energy':        _avg_energy,
         'avg_sleep':         _avg_sleep,
         'steps_count':      _steps_count,
+        'community_visitors':     _community_visitors,
+        'community_engagement':   _community_engagement,
+        'community_posters':      _community_posters,
+        'community_total_posts':  _community_total_posts,
     }
 
     @staticmethod

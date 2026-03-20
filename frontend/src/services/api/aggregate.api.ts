@@ -56,6 +56,17 @@ export const fetchAvgEnergy = (range: TimeInterval): Promise<AggregateData> =>
 export const fetchAvgSleep = (range: TimeInterval): Promise<AggregateData> =>
   fetchAggregateMetric(range, "avg_sleep", "Average Sleep");
 
+export const fetchCommunityVisitors = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "community_visitors", "Users Who Visit");
+
+export const fetchCommunityEngagement = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "community_engagement", "Users Who Engage");
+
+export const fetchCommunityPosters = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "community_posters", "Users Who Post");
+
+export const fetchCommunityTotalPosts = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "community_total_posts", "Total Posts");
 
 export const fetchBPSScore = async (
   range: TimeInterval,
