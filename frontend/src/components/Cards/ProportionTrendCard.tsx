@@ -43,7 +43,12 @@ type ProportionCardProps = {
   tooltipLabelMap?: Record<ProportionSeriesKey, string>;
 };
 
-const CustomTooltip = ({ active, payload, label, labelMap }: CustomTooltipProps) => {
+const CustomTooltip = ({
+  active,
+  payload,
+  label,
+  labelMap,
+}: CustomTooltipProps) => {
   if (!active || !payload?.length) return null;
 
   const order: ProportionSeriesKey[] = ["high", "moderate", "low"];
@@ -73,15 +78,17 @@ const CustomTooltip = ({ active, payload, label, labelMap }: CustomTooltipProps)
   );
 };
 
-export default function ProportionCard({
+type ProportionTrendCardProps = ProportionCardProps;
+
+export default function ProportionTrendCard({
   title = "Burnout Risk",
   subtitle = "Overall risk based on survey and behavioral indicators",
   chartData = [],
   segments = [],
   loading = false,
   alertText = "⚠ High risk peaked Jun–Aug",
-  tooltipLabelMap = { low: "Low", moderate: "Moderate", high: "High" }
-}: ProportionCardProps) {
+  tooltipLabelMap = { low: "Low", moderate: "Moderate", high: "High" },
+}: ProportionTrendCardProps) {
   return (
     <Card
       withBorder
@@ -109,7 +116,9 @@ export default function ProportionCard({
                 {segment.label}
               </div>
             ))}
-            <span className="trend-label trend-label--warning">{alertText}</span>
+            <span className="trend-label trend-label--warning">
+              {alertText}
+            </span>
           </div>
 
           <div className="chart-container">
@@ -140,7 +149,7 @@ export default function ProportionCard({
                           stopOpacity={0.08}
                         />
                       </linearGradient>
-                    )
+                    ),
                   )}
                 </defs>
                 <CartesianGrid vertical={false} stroke="rgba(0,0,0,0.05)" />
