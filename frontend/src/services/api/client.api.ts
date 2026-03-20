@@ -1,19 +1,8 @@
+import { QueryParams, RequestOptions } from "../../types/apiClient";
+
 const API_URL =
   (import.meta as ImportMeta & { env?: Record<string, string> }).env
     ?.VITE_API_URL || "http://127.0.0.1:8000/api";
-
-type Primitive = string | number | boolean;
-type QueryValue = Primitive | null | undefined;
-type QueryParams = Record<string, QueryValue>;
-
-type RequestOptions = {
-  method?: "GET" | "POST";
-  params?: QueryParams;
-  body?: unknown;
-  authRequired?: boolean;
-  includeAuthHeader?: boolean;
-  redirectOnAuthError?: boolean;
-};
 
 const parseJson = async (response: Response) => {
   try {

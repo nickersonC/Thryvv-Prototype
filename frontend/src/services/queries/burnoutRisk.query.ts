@@ -1,14 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { useTimeInterval } from "../../context/TimeInterval.context";
-import { fetchBurnoutRiskData } from "../api/burnoutRisk.api";
+import { fetchBurnoutRiskData } from "../api/proportionChart.api";
+import { useIntervalQuery } from "./useIntervalQuery";
 
-export const useBurnoutRiskQuery = () => {
-  const { timeInterval } = useTimeInterval();
-
-  return useQuery({
-    queryKey: ["burnoutRisk", timeInterval],
-    queryFn: () => fetchBurnoutRiskData(timeInterval),
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
-  });
-};
+export const useBurnoutRiskQuery = () =>
+  useIntervalQuery(["burnoutRisk"], fetchBurnoutRiskData);

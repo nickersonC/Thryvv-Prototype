@@ -1,5 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
-import { useTimeInterval } from "../../context/TimeInterval.context";
 import {
   fetchBPSScore,
   fetchCourseCompletionScore,
@@ -7,53 +5,54 @@ import {
   fetchMoodScore,
   fetchStepsScore,
   fetchActiveUsers,
+  fetchTrackerLogRate,
+  fetchAvgWellness,
+  fetchAvgEnergy,
+  fetchAvgSleep,
+  fetchCommunityVisitors,
+  fetchCommunityEngagement,
+  fetchCommunityPosters,
+  fetchCommunityTotalPosts,
 } from "../api/aggregate.api";
+import { useIntervalQuery } from "./useIntervalQuery";
 
-export const useBPSQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["bpsScore", timeInterval],
-    queryFn: () => fetchBPSScore(timeInterval),
-  });
-};
+export const useBPSQuery = () => useIntervalQuery(["bpsScore"], fetchBPSScore);
 
-export const useStepsQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["stepsScore", timeInterval],
-    queryFn: () => fetchStepsScore(timeInterval),
-  });
-};
+export const useStepsQuery = () =>
+  useIntervalQuery(["stepsScore"], fetchStepsScore);
 
-export const useCourseCompletionQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["courseCompletionScore", timeInterval],
-    queryFn: () => fetchCourseCompletionScore(timeInterval),
-  });
-};
+export const useCourseCompletionQuery = () =>
+  useIntervalQuery(["courseCompletionScore"], fetchCourseCompletionScore);
 
+export const useEngagementQuery = () =>
+  useIntervalQuery(["engagementScore"], fetchEngagementScore);
 
-export const useEngagementQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["engagementScore", timeInterval],
-    queryFn: () => fetchEngagementScore(timeInterval),
-  });
-};
+export const useMoodQuery = () =>
+  useIntervalQuery(["moodScore"], fetchMoodScore);
 
-export const useMoodQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["moodScore", timeInterval],
-    queryFn: () => fetchMoodScore(timeInterval),
-  });
-};
+export const useActiveUsersQuery = () =>
+  useIntervalQuery(["activeUsers"], fetchActiveUsers);
 
-export const useActiveUsersQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["activeUsers", timeInterval],
-    queryFn: () => fetchActiveUsers(timeInterval),
-  });
-};
+export const useTrackerLogRateQuery = () =>
+  useIntervalQuery(["trackerLogRate"], fetchTrackerLogRate);
+
+export const useAvgWellnessQuery = () =>
+  useIntervalQuery(["avgWellness"], fetchAvgWellness);
+
+export const useAvgEnergyQuery = () =>
+  useIntervalQuery(["avgEnergy"], fetchAvgEnergy);
+
+export const useAvgSleepQuery = () =>
+  useIntervalQuery(["avgSleep"], fetchAvgSleep);
+
+export const useCommunityVisitorsQuery = () =>
+  useIntervalQuery(["communityVisitors"], fetchCommunityVisitors);
+
+export const useCommunityEngagementQuery = () =>
+  useIntervalQuery(["communityEngagement"], fetchCommunityEngagement);
+
+export const useCommunityPostersQuery = () =>
+  useIntervalQuery(["communityPosters"], fetchCommunityPosters);
+
+export const useCommunityTotalPostsQuery = () =>
+  useIntervalQuery(["communityTotalPosts"], fetchCommunityTotalPosts);

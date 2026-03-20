@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import './App.css';
+import './styles/index.css';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import Login from './components/Login';
 import Overview from './pages/Overview';
 import SentimentsInsights from './pages/SentimentsInsights';
 import CommunityInsights from './pages/CommunityInsights';
-import TrackerInsights from './pages/TrackerInsights';
+import PhysicalInsights from './pages/PhysicalInsights';
 import CoursesManagement from './pages/CoursesManagement';
 import AIChat from './pages/AIChat';
 import ManageUsers from './pages/ManageUsers';
@@ -37,7 +37,7 @@ const DashboardLayout = ({ sidebarOpen, setSidebarOpen }) => (
         <Route path="/" element={<Overview />} />
         <Route path="/sentiments" element={<SentimentsInsights />} />
         <Route path="/community" element={<CommunityInsights />} />
-        <Route path="/tracker" element={<TrackerInsights />} />
+        <Route path="/physical" element={<PhysicalInsights />} />
         <Route path="/courses" element={<CoursesManagement />} />
         <Route path="/ai-chat" element={<AIChat />} />
         <Route path="/users" element={<ManageUsers />} />

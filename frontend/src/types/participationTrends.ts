@@ -23,3 +23,9 @@ export type ParticipationTrendsData = {
   segments: ParticipationSegment[];
   alertText?: string;
 };
+
+export type ParticipationSummaryResponse = {
+  chart_data?: ParticipationTrendsData["chartData"];
+  segments?: ParticipationTrendsData["segments"];
+  alert_text?: string;
+};
