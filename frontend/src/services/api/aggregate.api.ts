@@ -43,6 +43,9 @@ export const fetchEngagementScore = (
 ): Promise<AggregateData> =>
   fetchAggregateMetric(range, "engagement_score", "Engagement Score");
 
+export const fetchMoodScore = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "overall_mood", "Overall Mood");
+
 export const fetchActiveUsers = (range: TimeInterval): Promise<AggregateData> =>
   fetchAggregateMetric(range, "active_users", "Active Users");
 
