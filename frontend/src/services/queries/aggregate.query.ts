@@ -1,10 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTimeInterval } from "../../context/TimeInterval.context";
 import {
-  fetchBPSScore,
   fetchCourseCompletionScore,
   fetchEngagementScore,
-  fetchStepsScore,
   fetchActiveUsers,
   fetchTrackerLogRate,
   fetchAvgWellness,
@@ -14,23 +12,12 @@ import {
   fetchCommunityEngagement,
   fetchCommunityPosters,
   fetchCommunityTotalPosts,
+  fetchAvgSteps,
+  fetchTotalSteps,
+  fetchAvgCalories,
+  fetchStepsLogRate,
 } from "../api/aggregate.api";
 
-export const useBPSQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["bpsScore", timeInterval],
-    queryFn: () => fetchBPSScore(timeInterval),
-  });
-};
-
-export const useStepsQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["stepsScore", timeInterval],
-    queryFn: () => fetchStepsScore(timeInterval),
-  });
-};
 
 export const useCourseCompletionQuery = () => {
   const { timeInterval } = useTimeInterval();
@@ -39,7 +26,6 @@ export const useCourseCompletionQuery = () => {
     queryFn: () => fetchCourseCompletionScore(timeInterval),
   });
 };
-
 
 export const useEngagementQuery = () => {
   const { timeInterval } = useTimeInterval();
@@ -120,3 +106,36 @@ export const useCommunityTotalPostsQuery = () => {
     queryFn: () => fetchCommunityTotalPosts(timeInterval),
   });
 };
+
+export const useStepsLogRateQuery = () => {
+  const { timeInterval } = useTimeInterval();
+  return useQuery({
+    queryKey: ["stepsLogRate", timeInterval],
+    queryFn: () => fetchStepsLogRate(timeInterval),
+  });
+};
+
+export const useAvgStepsQuery = () => {
+  const { timeInterval } = useTimeInterval();
+  return useQuery({
+    queryKey: ["avgSteps", timeInterval],
+    queryFn: () => fetchAvgSteps(timeInterval),
+  });
+};
+
+export const useTotalStepsQuery = () => {
+  const { timeInterval } = useTimeInterval();
+  return useQuery({
+    queryKey: ["totalSteps", timeInterval],
+    queryFn: () => fetchTotalSteps(timeInterval),
+  });
+};
+
+export const useAvgCaloriesQuery = () => {
+  const { timeInterval } = useTimeInterval();
+  return useQuery({
+    queryKey: ["avgCalories", timeInterval],
+    queryFn: () => fetchAvgCalories(timeInterval),
+  });
+};
+

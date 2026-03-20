@@ -6,7 +6,7 @@ from rest_framework import status
 from django.contrib.auth import authenticate
 from rest_framework.permissions import AllowAny
 from rest_framework.authtoken.models import Token
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, Sum
 from django.db.models.functions import TruncDay, TruncMonth
 from datetime import date, datetime, timedelta
 from dateutil.relativedelta import relativedelta
@@ -83,7 +83,6 @@ class AggregateStatsView(APIView):
         'engagement_score',
         'active_users',
         'course_completion',
-        'steps_count',
         'tracker_log_rate',
         'avg_wellness',
         'avg_energy',
@@ -92,6 +91,10 @@ class AggregateStatsView(APIView):
         'community_engagement',
         'community_posters',
         'community_total_posts',
+        'steps_log_rate',
+        'total_steps',
+        'avg_steps',
+        'avg_calories',
     }
 
     # -----------------------------------------------------------------------
@@ -267,17 +270,9 @@ class AggregateStatsView(APIView):
             return None
         return round(avg_min / 60, 2)
 
-    def _steps_count(self, company, start: date, end: date):
-        """Average daily step count from PhysicalActivityMetric."""
-        filters = {
-            'recorded_at__date__gte': start,
-            'recorded_at__date__lte': end,
-        }
-        if company:
-            filters['user__company'] = company
-        result = PhysicalActivityMetric.objects.filter(
-            **filters).aggregate(avg=Avg('steps_count'))
-        return result['avg']
+    # -----------------------------------------------------------------------
+    # Community
+    # -----------------------------------------------------------------------
 
     def _community_visitors(self, company, start: date, end: date):
         """% of active users who posted or interacted (liked/commented) in the window."""
@@ -356,6 +351,69 @@ class AggregateStatsView(APIView):
             post_filters['user__company'] = company
         return CommunityPost.objects.filter(**post_filters).count()
 
+    # -----------------------------------------------------------------------
+    # Physcial/Tracker
+    # -----------------------------------------------------------------------
+
+    def _avg_steps(self, company, start: date, end: date):
+        """Average daily step count from PhysicalActivityMetric."""
+        filters = {
+            'recorded_at__date__gte': start,
+            'recorded_at__date__lte': end,
+        }
+        if company:
+            filters['user__company'] = company
+        result = PhysicalActivityMetric.objects.filter(
+            **filters).aggregate(avg=Avg('steps_count'))
+        return result['avg']
+
+    def _steps_log_rate(self, company, start: date, end: date):
+        """% of active users who logged at least one PhysicalActivityMetric in the window."""
+        user_filters = {'is_active': True}
+        if company:
+            user_filters['company'] = company
+        total_active = EndUser.objects.filter(**user_filters).count()
+        if total_active == 0:
+            return None
+
+        filters = {
+            'recorded_at__date__gte': start,
+            'recorded_at__date__lte': end,
+        }
+        if company:
+            filters['user__company'] = company
+
+        logged_count = (
+            PhysicalActivityMetric.objects.filter(**filters)
+            .values('user_id').distinct().count()
+        )
+        return round((logged_count / total_active) * 100, 2)
+
+    def _total_steps(self, company, start: date, end: date):
+        """Sum of all steps logged across all users in the window."""
+        filters = {
+            'recorded_at__date__gte': start,
+            'recorded_at__date__lte': end,
+        }
+        if company:
+            filters['user__company'] = company
+        result = PhysicalActivityMetric.objects.filter(
+            **filters).aggregate(total=Sum('steps_count'))
+        return result['total']
+
+    def _avg_calories(self, company, start: date, end: date):
+        """Average daily calories burned from PhysicalActivityMetric."""
+        filters = {
+            'recorded_at__date__gte': start,
+            'recorded_at__date__lte': end,
+            'calories_burned__isnull': False,
+        }
+        if company:
+            filters['user__company'] = company
+        result = PhysicalActivityMetric.objects.filter(
+            **filters).aggregate(avg=Avg('calories_burned'))
+        return result['avg']
+
     METRIC_DISPATCH = {
         'engagement_score': _engagement_score,
         'active_users':     _active_users,
@@ -364,11 +422,15 @@ class AggregateStatsView(APIView):
         'avg_wellness':      _avg_wellness,
         'avg_energy':        _avg_energy,
         'avg_sleep':         _avg_sleep,
-        'steps_count':      _steps_count,
         'community_visitors':     _community_visitors,
         'community_engagement':   _community_engagement,
         'community_posters':      _community_posters,
         'community_total_posts':  _community_total_posts,
+        'steps_log_rate':       _steps_log_rate,
+        'total_steps':          _total_steps,
+        'avg_steps':             _avg_steps,
+        'avg_calories':          _avg_calories,
+
     }
 
     @staticmethod
