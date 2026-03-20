@@ -1058,9 +1058,9 @@ class CourseCompletionProportionsView(APIView):
             qs.annotate(
                 period=period_field("enrolled_at"),
                 segment=Case(
-                    When(progress_percent__lte=33, then=Value("low")),
+                    When(progress_percent__lte=33, then=Value("high")),
                     When(progress_percent__lte=66, then=Value("moderate")),
-                    default=Value("high"),
+                    default=Value("low"),
                     output_field=CharField(),
                 )
             )
@@ -1074,11 +1074,9 @@ class CourseCompletionProportionsView(APIView):
 
         periods = []
         cursor = start_date
-
         if granularity == "year":
             cursor = start_date.replace(day=1)
             end_cursor = end_date.replace(day=1)
-
             while cursor <= end_cursor:
                 periods.append(cursor)
                 cursor = (cursor + timedelta(days=32)).replace(day=1)
@@ -1087,26 +1085,19 @@ class CourseCompletionProportionsView(APIView):
                 periods.append(cursor)
                 cursor += timedelta(days=1)
 
-        buckets = {
-            p: {"low": 0, "moderate": 0, "high": 0}
-            for p in periods
-        }
+        buckets = {p: {"low": 0, "moderate": 0, "high": 0} for p in periods}
 
         for r in rows:
             period = normalize(r["period"])
             segment = r["segment"]
-
             if period not in buckets:
                 continue
-
             buckets[period][segment] += r["total"]
 
         chart_data = []
-
         for p in periods:
             values = buckets[p]
             total = sum(values.values()) or 1
-
             chart_data.append({
                 "month": p.strftime("%b %Y" if granularity == "year" else "%d %b"),
                 "low": round(values["low"] / total * 100),
@@ -1116,19 +1107,18 @@ class CourseCompletionProportionsView(APIView):
             })
 
         chart_data.sort(key=lambda x: x["sort_key"])
-
         for item in chart_data:
             item.pop("sort_key")
 
-        peak_low = max((item['low'] for item in chart_data), default=0)
-        alert_text = 'Low completion segment peaked above 50%' if peak_low > 50 else None
+        peak_high = max((item['high'] for item in chart_data), default=0)
+        alert_text = 'Low completion segment peaked above 50%' if peak_high > 50 else None
 
         return Response({
             "chart_data": chart_data,
             "segments": [
-                {"key": "low", "label": "0–33%", "value": 0},
+                {"key": "low", "label": "67–100%", "value": 0},
                 {"key": "moderate", "label": "34–66%", "value": 0},
-                {"key": "high", "label": "67–100%", "value": 0},
+                {"key": "high", "label": "0–33%", "value": 0},
             ],
             "alert_text": alert_text
         })
