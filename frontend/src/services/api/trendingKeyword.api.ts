@@ -2,6 +2,8 @@ import { TimeInterval } from "../../types/timeInterval";
 import { TopicRow, TrendingKeyword } from "../../types/trendingKeyword";
 import { requestJson } from "./client.api";
 
+const toISODate = (date: Date) => date.toISOString().split("T")[0];
+
 const getPreviousRange = (range: TimeInterval): TimeInterval => {
   const duration = range.end.getTime() - range.start.getTime();
   return {
@@ -12,11 +14,15 @@ const getPreviousRange = (range: TimeInterval): TimeInterval => {
 };
 
 const fetchTopicSnapshot = async (range: TimeInterval): Promise<TopicRow[]> => {
+  const inclusiveEnd = new Date(range.end);
+  inclusiveEnd.setDate(inclusiveEnd.getDate() - 1);
+
   const rows = await requestJson<TopicRow[]>("/topics", {
     authRequired: false,
+    includeAuthHeader: true,
     params: {
-      start: range.start.toISOString(),
-      end: range.end.toISOString(),
+      start: toISODate(range.start),
+      end: toISODate(inclusiveEnd)
     },
   });
 
