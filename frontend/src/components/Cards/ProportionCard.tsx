@@ -9,20 +9,20 @@ import {
 } from "recharts";
 import { Card } from "@mantine/core";
 import {
-  BurnoutPoint,
-  BurnoutSegment,
-  BurnoutSeriesKey,
-} from "../../types/burnoutRisk";
+  ProportionPoint,
+  ProportionSegment,
+  ProportionSeriesKey,
+} from "../../types/proportionChart";
 import "../../styles/index.css";
 
-const colors: Record<BurnoutSeriesKey, string> = {
+const colors: Record<ProportionSeriesKey, string> = {
   low: "#6DCDB3",
   moderate: "#F3A161",
   high: "#E76E51",
 };
 
 type TooltipEntry = {
-  dataKey: BurnoutSeriesKey;
+  dataKey: ProportionSeriesKey;
   value: number;
 };
 
@@ -30,23 +30,23 @@ type CustomTooltipProps = {
   active?: boolean;
   payload?: readonly TooltipEntry[];
   label?: string | number;
-  labelMap: Record<BurnoutSeriesKey, string>;
+  labelMap: Record<ProportionSeriesKey, string>;
 };
 
-type BurnoutRiskCardProps = {
+type ProportionCardProps = {
   title?: string;
   subtitle?: string;
-  chartData?: BurnoutPoint[];
-  segments?: BurnoutSegment[];
+  chartData?: ProportionPoint[];
+  segments?: ProportionSegment[];
   loading?: boolean;
   alertText?: string;
-  tooltipLabelMap?: Record<BurnoutSeriesKey, string>;
+  tooltipLabelMap?: Record<ProportionSeriesKey, string>;
 };
 
 const CustomTooltip = ({ active, payload, label, labelMap }: CustomTooltipProps) => {
   if (!active || !payload?.length) return null;
 
-  const order: BurnoutSeriesKey[] = ["high", "moderate", "low"];
+  const order: ProportionSeriesKey[] = ["high", "moderate", "low"];
   const sorted = order
     .map((key) => payload.find((entry) => entry.dataKey === key))
     .filter((entry): entry is TooltipEntry => Boolean(entry));
@@ -73,7 +73,7 @@ const CustomTooltip = ({ active, payload, label, labelMap }: CustomTooltipProps)
   );
 };
 
-export default function BurnoutRiskCard({
+export default function ProportionCard({
   title = "Burnout Risk",
   subtitle = "Overall risk based on survey and behavioral indicators",
   chartData = [],
@@ -81,7 +81,7 @@ export default function BurnoutRiskCard({
   loading = false,
   alertText = "⚠ High risk peaked Jun–Aug",
   tooltipLabelMap = { low: "Low", moderate: "Moderate", high: "High" }
-}: BurnoutRiskCardProps) {
+}: ProportionCardProps) {
   return (
     <Card
       withBorder
@@ -119,7 +119,7 @@ export default function BurnoutRiskCard({
                 margin={{ top: 8, right: 4, bottom: 0, left: -18 }}
               >
                 <defs>
-                  {(["low", "moderate", "high"] as BurnoutSeriesKey[]).map(
+                  {(["low", "moderate", "high"] as ProportionSeriesKey[]).map(
                     (key) => (
                       <linearGradient
                         key={key}
