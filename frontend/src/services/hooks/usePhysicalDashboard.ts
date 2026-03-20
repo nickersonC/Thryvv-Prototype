@@ -1,7 +1,7 @@
 import {
-//queries
+	useDistributionQuery,
 } from "../queries";
 
 export const usePhysicalDashboard = () => ({
-//constants
+	distribution: useDistributionQuery(),
 });

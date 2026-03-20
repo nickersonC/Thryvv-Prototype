@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   BarChart,
   Bar,
-  Cell,
   XAxis,
   YAxis,
   Tooltip,
@@ -12,130 +11,18 @@ import {
 } from "recharts";
 import { Card } from "@mantine/core";
 import "../../styles/index.css";
+import { DistributionMetric } from "../../types/distribution";
 
-export type DistributionBin = {
-  bin: string;
-  count: number;
-  rangeStart: number;
-};
-
-export type DistributionMetric = {
-  key: string;
-  label: string;
-  unit: string;
-  data: DistributionBin[];
-  mean: number;
-  median: number;
-  goalThreshold?: number;
-  goalLabel?: string;
-  alertText?: string;
-  color?: string;
-};
+export type { DistributionBin, DistributionMetric } from "../../types/distribution";
 
 type DistributionCardProps = {
   title?: string;
   subtitle?: string;
   metrics?: DistributionMetric[];
+  activeMetricKey?: string;
+  onActiveMetricKeyChange?: (key: string) => void;
   loading?: boolean;
 };
-
-const METRICS: DistributionMetric[] = [
-  {
-    key: "steps",
-    label: "Steps",
-    unit: "steps",
-    color: "#478776",
-    mean: 6420,
-    median: 6100,
-    goalThreshold: 8000,
-    goalLabel: "meet 8k goal",
-    alertText: "↓ 12% below WHO recommended 8k",
-    data: [
-      { bin: "0–1k",    count: 8,  rangeStart: 0     },
-      { bin: "1k–2k",   count: 14, rangeStart: 1000  },
-      { bin: "2k–3k",   count: 22, rangeStart: 2000  },
-      { bin: "3k–4k",   count: 38, rangeStart: 3000  },
-      { bin: "4k–5k",   count: 55, rangeStart: 4000  },
-      { bin: "5k–6k",   count: 72, rangeStart: 5000  },
-      { bin: "6k–7k",   count: 89, rangeStart: 6000  },
-      { bin: "7k–8k",   count: 76, rangeStart: 7000  },
-      { bin: "8k–9k",   count: 54, rangeStart: 8000  },
-      { bin: "9k–10k",  count: 35, rangeStart: 9000  },
-      { bin: "10k–11k", count: 21, rangeStart: 10000 },
-      { bin: "11k–12k", count: 12, rangeStart: 11000 },
-      { bin: "12k+",    count: 6,  rangeStart: 12000 },
-    ],
-  },
-  {
-    key: "bpm",
-    label: "Resting BPM",
-    unit: "bpm",
-    color: "#a53e62",
-    mean: 72,
-    median: 70,
-    goalThreshold: 40,    // 40–60 is "athletic/healthy"
-    goalLabel: "in healthy range (≤60)",
-    alertText: "↑ Avg above optimal resting HR",
-    data: [
-      { bin: "40–50",  count: 12, rangeStart: 40 },
-      { bin: "50–55",  count: 28, rangeStart: 50 },
-      { bin: "55–60",  count: 45, rangeStart: 55 },
-      { bin: "60–65",  count: 66, rangeStart: 60 },
-      { bin: "65–70",  count: 82, rangeStart: 65 },
-      { bin: "70–75",  count: 74, rangeStart: 70 },
-      { bin: "75–80",  count: 52, rangeStart: 75 },
-      { bin: "80–85",  count: 31, rangeStart: 80 },
-      { bin: "85–90",  count: 14, rangeStart: 85 },
-      { bin: "90+",    count: 7,  rangeStart: 90 },
-    ],
-  },
-  {
-    key: "water",
-    label: "Water Intake",
-    unit: "ml",
-    color: "#625fa0",
-    mean: 1650,
-    median: 1500,
-    goalThreshold: 2000,
-    goalLabel: "meet 2L goal",
-    alertText: "↓ Most employees under-hydrated",
-    data: [
-      { bin: "0–500",    count: 6,  rangeStart: 0    },
-      { bin: "500–750",  count: 11, rangeStart: 500  },
-      { bin: "750–1k",   count: 19, rangeStart: 750  },
-      { bin: "1k–1.25k", count: 34, rangeStart: 1000 },
-      { bin: "1.25–1.5k",count: 56, rangeStart: 1250 },
-      { bin: "1.5–1.75k",count: 71, rangeStart: 1500 },
-      { bin: "1.75–2k",  count: 63, rangeStart: 1750 },
-      { bin: "2k–2.25k", count: 40, rangeStart: 2000 },
-      { bin: "2.25–2.5k",count: 22, rangeStart: 2250 },
-      { bin: "2.5k+",    count: 9,  rangeStart: 2500 },
-    ],
-  },
-  {
-    key: "calories",
-    label: "Calories Burned",
-    unit: "kcal",
-    color: "#ae7244",
-    mean: 420,
-    median: 390,
-    goalThreshold: 500,
-    goalLabel: "meet 500 kcal goal",
-    alertText: "↓ Avg active burn below target",
-    data: [
-      { bin: "0–100",    count: 5,  rangeStart: 0   },
-      { bin: "100–200",  count: 10, rangeStart: 100 },
-      { bin: "200–300",  count: 24, rangeStart: 200 },
-      { bin: "300–400",  count: 58, rangeStart: 300 },
-      { bin: "400–500",  count: 84, rangeStart: 400 },
-      { bin: "500–600",  count: 61, rangeStart: 500 },
-      { bin: "600–700",  count: 38, rangeStart: 600 },
-      { bin: "700–800",  count: 19, rangeStart: 700 },
-      { bin: "800–900",  count: 9,  rangeStart: 800 },
-      { bin: "900+",     count: 4,  rangeStart: 900 },
-    ],
-  },
-];
 
 function getBarColor(index: number, total: number, hex: string): string {
   const mid = (total - 1) / 2;
@@ -173,28 +60,56 @@ const CustomTooltip = ({
 export default function DistributionCard({
   title = "Activity Distribution",
   subtitle = "Frequency distribution of health metrics across all employees",
-  metrics = METRICS,
+  metrics = [],
+  activeMetricKey,
+  onActiveMetricKeyChange,
   loading = false,
 }: DistributionCardProps) {
-  const [activeKey, setActiveKey] = useState(metrics[0]?.key ?? "");
+  const [uncontrolledActiveKey, setUncontrolledActiveKey] = useState("");
+  const resolvedActiveKey = activeMetricKey ?? uncontrolledActiveKey;
 
-  const metric = metrics.find((m) => m.key === activeKey) ?? metrics[0];
-  const color = metric.color ?? "#6DCDB3";
+  const metric = metrics.find((m) => m.key === resolvedActiveKey) ?? metrics[0];
+  const color = metric?.color ?? "#6DCDB3";
 
-  const total = metric.data.reduce((s, d) => s + d.count, 0);
+  const total = metric?.data.reduce((s, d) => s + d.count, 0) ?? 0;
 
-  const meanBin = metric.data.find(
+  const meanBin = metric?.data.find(
     (d, i) =>
       d.rangeStart <= metric.mean &&
       (metric.data[i + 1] ? metric.data[i + 1].rangeStart > metric.mean : true)
   );
 
+  const goalThreshold = metric?.goalThreshold;
   const meetGoal =
-    metric.goalThreshold !== undefined
+    goalThreshold !== undefined
       ? metric.data
-          .filter((d) => d.rangeStart >= metric.goalThreshold!)
+          .filter((d) => d.rangeStart >= goalThreshold)
           .reduce((s, d) => s + d.count, 0)
       : null;
+
+  const handleMetricChange = (key: string) => {
+    onActiveMetricKeyChange?.(key);
+    if (activeMetricKey === undefined) {
+      setUncontrolledActiveKey(key);
+    }
+  };
+
+  // Custom shape component to replace deprecated Cell
+  const CustomBarShape = (props: any) => {
+    const { x, y, width, height, index } = props;
+    const barColor = getBarColor(index, metric?.data.length ?? 0, color.slice(0, 7));
+    return (
+      <rect
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        fill={barColor}
+        rx="3"
+        ry="3"
+      />
+    );
+  };
 
   return (
     <Card
@@ -214,13 +129,13 @@ export default function DistributionCard({
           {metrics.map((m) => (
               <button
                 key={m.key}
-                className={`dist-tab${activeKey === m.key ? " dist-tab--active" : ""}`}
+                className={`dist-tab${metric?.key === m.key ? " dist-tab--active" : ""}`}
                 style={
-                  activeKey === m.key
+                  metric?.key === m.key
                     ? { borderColor: m.color, color: m.color }
                     : {}
                 }
-                onClick={() => setActiveKey(m.key)}
+                onClick={() => handleMetricChange(m.key)}
               >
                 {m.label}
               </button>
@@ -230,6 +145,8 @@ export default function DistributionCard({
 
       {loading ? (
         <div className="keywords-card__loading">Loading…</div>
+      ) : !metric ? (
+        <div className="keywords-card__loading">No data</div>
       ) : (
         <>
           {/* Legend row */}
@@ -298,14 +215,7 @@ export default function DistributionCard({
                     }}
                   />
                 )}
-                <Bar dataKey="count" radius={[3, 3, 0, 0]}>
-                  {metric.data.map((_, i) => (
-                    <Cell
-                      key={i}
-                      fill={getBarColor(i, metric.data.length, color.slice(0, 7))}
-                    />
-                  ))}
-                </Bar>
+                <Bar dataKey="count" shape={<CustomBarShape />} />
               </BarChart>
             </ResponsiveContainer>
           </div>

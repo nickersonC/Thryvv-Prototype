@@ -13,6 +13,7 @@ import { useSentimentDashboard } from "../services/hooks/useSentimentDashboard";
 const SentimentInsights = () => {
   const {
     burnoutRisk,
+    distribution,
   } = useSentimentDashboard();
 
   return (
@@ -59,7 +60,10 @@ const SentimentInsights = () => {
             },
             {
               key: "sentiment-distribution",
-              node: <DistributionCard title="Sentiment Distribution" />,
+              node: <DistributionCard 
+              title="Sentiment Distribution" 
+              metrics={distribution.data ?? []}
+              loading={distribution.isLoading} />,
             },
           ],
         },
