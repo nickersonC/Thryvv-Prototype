@@ -45,14 +45,14 @@
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: var(--spacing-lg);
   padding: 0 var(--spacing-xl) var(--spacing-xl);
 }
 
 .charts-grid {
   display: grid;
-  grid-template-columns: 5fr 4fr;
+  grid-template-columns: 5fr 3fr;
   gap: var(--spacing-lg);
   padding: 0 var(--spacing-xl) var(--spacing-xl);
 }
@@ -60,6 +60,13 @@
 .keyword-burnout-grid {
   display: grid;
   grid-template-columns: 2fr 3fr;
+  gap: var(--spacing-lg);
+  padding: 0 var(--spacing-xl) var(--spacing-xl);
+}
+
+.full-width-grid {
+  display: grid;
+  grid-template-columns: 1fr;
   gap: var(--spacing-lg);
   padding: 0 var(--spacing-xl) var(--spacing-xl);
 }

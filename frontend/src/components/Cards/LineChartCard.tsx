@@ -95,7 +95,7 @@ export default function LineChartCard({
       withBorder
       padding="lg"
       radius="md"
-      className="burnout-card"
+      className="chart-card"
       shadow="xs"
     >
       <div className="card-header">

@@ -9,4 +9,12 @@ export type AggregateMetricKey =
   | "overall_mood"
   | "active_users"
   | "course_completion"
-  | "steps_count";
+  | "steps_count"
+  | "tracker_log_rate"
+  | "avg_wellness"
+  | "avg_energy"
+  | "avg_sleep"
+  | "community_visitors"
+  | "community_engagement"
+  | "community_posters"
+  | "community_total_posts";

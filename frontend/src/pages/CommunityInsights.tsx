@@ -1,72 +1,85 @@
-import React, { useMemo } from "react";
-import AggregateStatsCard from "../components/Cards/AggregateStatsCard";
-import TimeSelectorNav from "../components/TimeSelectorNav/TimeSelectorNav";
-import { useTimeInterval } from "../context/TimeInterval.context";
+import React from "react";
+import DashboardSkeleton from "../components/Dashboard/Dashboard.tsx";
 import {
-  useCommunityVisitorsQuery,
-  useCommunityEngagementQuery,
-  useCommunityPostersQuery,
-  useCommunityTotalPostsQuery,
-} from "../services/queries/aggregate.query";
+  AggregateStatsCard,
+  LineChartCard,
+  PieChartCard,
+  TrendingKeywordCard,
+} from "../components/Cards";
+import { useCommunityDashboard } from "../services/hooks/useCommunityDashboard";
 
-export default function CommunityInsights() {
-  const { setTimeInterval } = useTimeInterval();
-
-  const { data: visitorsData, isLoading: visitorsLoading } = useCommunityVisitorsQuery();
-  const { data: comengagementData, isLoading: comengagementLoading } = useCommunityEngagementQuery();
-  const { data: postersData, isLoading: postersLoading } = useCommunityPostersQuery();
-  const { data: totalPostsData, isLoading: totalPostsLoading } = useCommunityTotalPostsQuery();
-
-  const minSelectableDate = useMemo(() => new Date(2016, 0, 1), []);
-  const maxSelectableDate = useMemo(() => new Date(), []);
+const CommunityInsights = () => {
+  const { topicInterest, trendingKeywords } = useCommunityDashboard();
 
   return (
-    <div className="page-container">
-      {/* Header */}
-      <section className="page-title-section">
-        <h2 className="page-title">Community Insights</h2>
-        <div className="view-filters">
-          <TimeSelectorNav
-            startDate={minSelectableDate}
-            endDate={maxSelectableDate}
-            initialGranularity="month"
-            weekStartsOn={1}
-            onIntervalChange={setTimeInterval}
-          />
-        </div>
-      </section>
-
-      {/* Stats Grid */}
-      <div className="stats-grid">
-        <AggregateStatsCard
-          title="Users Who Visit"
-          value={visitorsData?.value ?? null}
-          change={visitorsData?.change ?? null}
-          loading={visitorsLoading}
-          unit="%"
-        />
-        <AggregateStatsCard
-          title="Users Who Engage"
-          value={comengagementData?.value ?? null}
-          change={comengagementData?.change ?? null}
-          loading={comengagementLoading}
-          unit="%"
-        />
-        <AggregateStatsCard
-          title="Users Who Post"
-          value={postersData?.value ?? null}
-          change={postersData?.change ?? null}
-          loading={postersLoading}
-          unit="%"
-        />
-        <AggregateStatsCard
-          title="Total Posts"
-          value={totalPostsData?.value ?? null}
-          change={totalPostsData?.change ?? null}
-          loading={totalPostsLoading}
-          unit=""
-        />
-      </div>
-    </div>
+    <DashboardSkeleton
+      title="Community Insights"
+      sections={[
+        {
+          key: "stats",
+          className: "stats-grid",
+          slots: [
+            {
+              key: "visit",
+              node: <AggregateStatsCard title="Visit Rate" />,
+            },
+            {
+              key: "like-comment",
+              node: <AggregateStatsCard title="Like/Comment Rate" />,
+            },
+            {
+              key: "post",
+              node: <AggregateStatsCard title="Post Rate" />,
+            },
+            {
+              key: "total-post",
+              node: <AggregateStatsCard title="Total Posts" />,
+            },
+          ],
+        },
+        {
+          key: "charts",
+          className: "charts-grid",
+          slots: [
+            {
+              key: "community",
+              node: <LineChartCard title="Community Trends" />,
+            },
+            {
+              key: "total-posting",
+              node: <LineChartCard title="Total Posting Distribution" />,
+            },
+          ],
+        },
+        {
+          key: "bottom",
+          className: "keyword-burnout-grid",
+          slots: [
+            {
+              key: "keywords",
+              node: (
+                <TrendingKeywordCard
+                  title="Trending Keywords"
+                  keywords={trendingKeywords.data ?? []}
+                  loading={trendingKeywords.isLoading}
+                />
+              ),
+            },
+            {
+              key: "topic-interest",
+              node: (
+                <PieChartCard
+                  title="Topic Interest Snapshot"
+                  data={topicInterest.data ?? []}
+                  loading={topicInterest.isLoading}
+                />
+              ),
+            },
+          ],
+        },
+      ]}
+    />
   );
-}
+};
+
+export default CommunityInsights;

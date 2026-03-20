@@ -1,72 +1,89 @@
-import React, { useMemo } from "react";
-import AggregateStatsCard from "../components/Cards/AggregateStatsCard";
-import TimeSelectorNav from "../components/TimeSelectorNav/TimeSelectorNav";
-import { useTimeInterval } from "../context/TimeInterval.context";
+import React from "react";
+import DashboardSkeleton from "../components/Dashboard/Dashboard.tsx";
 import {
-  useTrackerLogRateQuery,
-  useAvgWellnessQuery,
-  useAvgEnergyQuery,
-  useAvgSleepQuery,
-} from "../services/queries/aggregate.query";
+  AggregateStatsCard,
+  LineChartCard,
+  PieChartCard,
+  TrendingKeywordCard,
+  BurnoutRiskCard,
+  DistributionCard,
+} from "../components/Cards";
+import { useSentimentDashboard } from "../services/hooks/useSentimentDashboard";
 
-export default function SentimentsInsights() {
-  const { setTimeInterval } = useTimeInterval();
-
-  const { data: trackerData, isLoading: trackerLoading } = useTrackerLogRateQuery();
-  const { data: wellnessData, isLoading: wellnessLoading } = useAvgWellnessQuery();
-  const { data: energyData, isLoading: energyLoading } = useAvgEnergyQuery();
-  const { data: sleepData, isLoading: sleepLoading } = useAvgSleepQuery();
-
-  const minSelectableDate = useMemo(() => new Date(2016, 0, 1), []);
-  const maxSelectableDate = useMemo(() => new Date(), []);
+const SentimentInsights = () => {
+  const { burnoutRisk, distribution } = useSentimentDashboard();
 
   return (
-    <div className="page-container">
-      {/* Header */}
-      <section className="page-title-section">
-        <h2 className="page-title">Sentiments Insights</h2>
-        <div className="view-filters">
-          <TimeSelectorNav
-            startDate={minSelectableDate}
-            endDate={maxSelectableDate}
-            initialGranularity="month"
-            weekStartsOn={1}
-            onIntervalChange={setTimeInterval}
-          />
-        </div>
-      </section>
-
-      {/* Stats Grid */}
-      <div className="stats-grid">
-        <AggregateStatsCard
-          title="Tracker Log Rate"
-          value={trackerData?.value ?? null}
-          change={trackerData?.change ?? null}
-          loading={trackerLoading}
-          unit="%"
-        />
-        <AggregateStatsCard
-          title="Avg Overall Wellness"
-          value={wellnessData?.value ?? null}
-          change={wellnessData?.change ?? null}
-          loading={wellnessLoading}
-          unit="/100"
-        />
-        <AggregateStatsCard
-          title="Avg Energy"
-          value={energyData?.value ?? null}
-          change={energyData?.change ?? null}
-          loading={energyLoading}
-          unit="/10"
-        />
-        <AggregateStatsCard
-          title="Avg Sleep"
-          value={sleepData?.value ?? null}
-          change={sleepData?.change ?? null}
-          loading={sleepLoading}
-          unit="hrs"
-        />
-      </div>
-    </div>
+    <DashboardSkeleton
+      title="Sentiment Insights"
+      sections={[
+        {
+          key: "stats",
+          className: "stats-grid",
+          slots: [
+            {
+              key: "engagement",
+              node: <AggregateStatsCard title="Log Rate" />,
+            },
+            {
+              key: "wellness",
+              node: <AggregateStatsCard title="Average Wellness Level" />,
+            },
+            {
+              key: "energy",
+              node: <AggregateStatsCard title="Average Energy Level" />,
+            },
+            {
+              key: "sleep",
+              node: <AggregateStatsCard title="Average Sleep Quality" />,
+            },
+          ],
+        },
+        {
+          key: "charts",
+          className: "charts-grid",
+          slots: [
+            {
+              key: "sentiment-trends",
+              node: <LineChartCard title="Sentiment Trends" />,
+            },
+            {
+              key: "sentiment-distribution",
+              node: (
+                <DistributionCard
+                  title="Sentiment Distribution"
+                  metrics={distribution.data ?? []}
+                  loading={distribution.isLoading}
+                />
+              ),
+            },
+          ],
+        },
+        {
+          key: "bottom",
+          className: "keyword-burnout-grid",
+          slots: [
+            {
+              key: "mood",
+              node: <BurnoutRiskCard title="Mood Proportion" />,
+            },
+            {
+              key: "burnout",
+              node: (
+                <BurnoutRiskCard
+                  title="Burnout Risk"
+                  chartData={burnoutRisk.data?.chartData ?? []}
+                  segments={burnoutRisk.data?.segments ?? []}
+                  alertText={burnoutRisk.data?.alertText}
+                  loading={burnoutRisk.isLoading}
+                />
+              ),
+            },
+          ],
+        },
+      ]}
+    />
   );
-}
+};
+
+export default SentimentInsights;
