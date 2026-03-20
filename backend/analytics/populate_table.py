@@ -833,6 +833,65 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
 
         cursor = add_one_month(cursor)
 
+    # --- Daily floor: guarantee every day exceeds anonymity threshold (20) ---
+    # The monthly backfill distributes entries randomly, so some days may still
+    # land below 20.  This pass scans day-by-day and tops up as needed.
+    print("[5.7/6] Ensuring daily community-data floor (≥25 entries per day)...", flush=True)
+    DAILY_FLOOR = 25  # comfortably above the 20-entry anonymity threshold
+    all_users = [u for u, _p in users]
+    day_cursor = start_day
+    while day_cursor <= date.today():
+        posts_today = CommunityPost.objects.filter(created_at__date=day_cursor).count()
+        views_today = PostInteraction.objects.filter(created_at__date=day_cursor, interaction_type="view").count() if has_post_interactions else 0
+        engage_today = PostInteraction.objects.filter(created_at__date=day_cursor).exclude(interaction_type="view").count() if has_post_interactions else 0
+        total_today = posts_today + views_today + engage_today
+
+        if total_today < DAILY_FLOOR and all_posts:
+            deficit = DAILY_FLOOR - total_today
+            # Distribute deficit: ~50% views, ~30% posts, ~20% likes/comments
+            n_views = max(1, int(deficit * 0.50))
+            n_posts = max(1, int(deficit * 0.30))
+            n_engage = max(1, deficit - n_views - n_posts)
+
+            for _ in range(n_posts):
+                author = random.choice(all_users)
+                topic = random.choice(topics) if topics else None
+                post = CommunityPost.objects.create(
+                    user=author,
+                    topic=topic,
+                    title=f"{(topic.name if topic else 'Wellness')} daily pulse",
+                    body="Quick daily wellness share.",
+                    post_type=random.choice(POST_TYPES),
+                )
+                CommunityPost.objects.filter(pk=post.pk).update(
+                    created_at=random_dt_for_day(day_cursor, 8, 21),
+                )
+                all_posts.append(post)
+
+            if has_post_interactions:
+                for _ in range(n_views):
+                    pi = PostInteraction.objects.create(
+                        user=random.choice(all_users),
+                        post=random.choice(all_posts),
+                        interaction_type="view",
+                    )
+                    PostInteraction.objects.filter(pk=pi.pk).update(
+                        created_at=random_dt_for_day(day_cursor, 8, 22),
+                    )
+                for _ in range(n_engage):
+                    itype = random.choices(["like", "comment"], weights=[0.72, 0.28], k=1)[0]
+                    pi = PostInteraction.objects.create(
+                        user=random.choice(all_users),
+                        post=random.choice(all_posts),
+                        interaction_type=itype,
+                        comment_body="Good read!" if itype == "comment" else None,
+                    )
+                    PostInteraction.objects.filter(pk=pi.pk).update(
+                        created_at=random_dt_for_day(day_cursor, 8, 22),
+                    )
+
+        day_cursor += timedelta(days=1)
+
 
 def build_daily_aggregates(companies_with_profiles, days):
     print("[6/6] Building daily aggregate metrics...", flush=True)

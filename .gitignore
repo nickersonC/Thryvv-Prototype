@@ -14,3 +14,4 @@ dist/
 *.tmp
 backup_20260305.sql
 .claude/settings.local.json
+/.claude
