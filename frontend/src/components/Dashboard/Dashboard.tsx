@@ -9,7 +9,7 @@ import { useTimeInterval } from "../../context/TimeInterval.context";
 import {
   useCourseCompletionQuery,
   useEngagementQuery,
-  useMoodQuery,
+  useAvgWellnessQuery,
   useActiveUsersQuery,
 } from "../../services/queries/aggregate.query";
 import { useTopicInterestQuery } from "../../services/queries/piechart.query";
@@ -29,7 +29,7 @@ const Dashboard = ({
   const { setTimeInterval } = useTimeInterval();
   const { data: engagementData, isLoading: engagementLoading } =
     useEngagementQuery();
-  const { data: moodData, isLoading: moodLoading } = useMoodQuery();
+  const { data: wellnessData, isLoading: wellnessLoading } = useAvgWellnessQuery();
   const { data: activeUsersData, isLoading: activeUsersLoading } = useActiveUsersQuery();
   const { data: courseCompletionData, isLoading: courseCompletionLoading } =
     useCourseCompletionQuery();
@@ -70,11 +70,11 @@ const Dashboard = ({
           loading={engagementLoading}
         />
         <AggregateStatsCard
-          title="Overall Mood"
-          value={moodData?.value ?? null}
-          change={moodData?.change ?? null}
-          loading={moodLoading}
-          unit="/10"
+          title="Avg Overall Wellness"
+          value={wellnessData?.value ?? null}
+          change={wellnessData?.change ?? null}
+          loading={wellnessLoading}
+          unit="/100"
         />
         <AggregateStatsCard
           title="Active Users"

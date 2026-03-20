@@ -1,3 +1,5 @@
+from tracemalloc import start
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -25,6 +27,7 @@ from .models import (
     Emotion,
     BurnoutRiskLevel,
     BurnoutAssessment,
+    PostInteraction
 )
 
 from rest_framework import viewsets
@@ -65,10 +68,13 @@ class AggregateStatsView(APIView):
     Metric sources
     --------------
     engagement_score  -> Avg(DailyWellnessMetric.engagement_score), filtered by company
-    overall_mood      -> Avg(BaselineCheckIn.energy_level) 1-10 raw score
-    active_users      -> count of distinct users with any BaselineCheckIn in the window
+    active_users      -> count of distinct active EndUsers / total EndUsers
     course_completion -> % of UserCourseEnrollments with status='Completed'
     steps_count       -> Avg(PhysicalActivityMetric.steps_count)
+    tracker_log_rate   -> % of active users with at least one BaselineCheckIn in the window
+    avg_wellness       -> Avg computed per check-in: (energy_level * 3.5) + ((10 - stress_level) * 3.5) + 30
+    avg_energy         -> Avg(BaselineCheckIn.energy_level)
+    avg_sleep          -> Avg(PhysicalActivityMetric.sleep_minutes) converted to hours
     """
 
     authentication_classes = []
@@ -76,10 +82,17 @@ class AggregateStatsView(APIView):
 
     SUPPORTED_METRICS = {
         'engagement_score',
-        'overall_mood',
         'active_users',
         'course_completion',
         'steps_count',
+        'tracker_log_rate',
+        'avg_wellness',
+        'avg_energy',
+        'avg_sleep',
+        'community_visitors',
+        'community_engagement',
+        'community_posters',
+        'community_total_posts',
     }
 
     # -----------------------------------------------------------------------
@@ -115,28 +128,9 @@ class AggregateStatsView(APIView):
             **filters).aggregate(avg=Avg('engagement_score'))
         return result['avg']
 
-    def _overall_mood(self, company, start: date, end: date):
-        """
-        Average energy_level from BaselineCheckIn (1-10 raw score).
-        Energy level is the closest proxy for mood.
-        """
-        filters = {
-            'checkin_timestamp__date__gte': start,
-            'checkin_timestamp__date__lte': end,
-            'energy_level__isnull': False,
-        }
-        if company:
-            filters['user__company'] = company
-        result = BaselineCheckIn.objects.filter(
-            **filters).aggregate(avg=Avg('energy_level'))
-        return result['avg']
-
     def _active_users(self, company, start: date, end: date):
         """
-        Participation rate: (distinct users with a BaselineCheckIn in the window)
-        divided by (total active employees in the company) * 100.
-        e.g. 28 out of 28 active employees checked in → 100.0
-        Returns 0-100 float, or None if there are no employees to compare against.
+        % of users who are marked as active in the EndUser model vs total users
         """
         filters = {
             'checkin_timestamp__date__gte': start,
@@ -145,21 +139,17 @@ class AggregateStatsView(APIView):
         if company:
             filters['user__company'] = company
             total_users = EndUser.objects.filter(
+                company=company).count()
+            active_users = EndUser.objects.filter(
                 company=company, is_active=True).count()
         else:
-            total_users = EndUser.objects.filter(is_active=True).count()
+            total_users = EndUser.objects.filter().count()
+            active_users = EndUser.objects.filter(is_active=True).count()
 
         if total_users == 0:
             return None
 
-        active_count = (
-            BaselineCheckIn.objects
-            .filter(**filters)
-            .values('user_id')
-            .distinct()
-            .count()
-        )
-        return (active_count / total_users) * 100
+        return (active_users / total_users) * 100
 
     def _course_completion(self, company, start: date, end: date):
         """
@@ -179,6 +169,105 @@ class AggregateStatsView(APIView):
         completed = enrollments.filter(status='Completed').count()
         return (completed / total) * 100
 
+    # -----------------------------------------------------------------------
+    # Sentiment
+    # -----------------------------------------------------------------------
+
+    def _tracker_log_rate(self, company, start: date, end: date):
+        """
+        % of active users who submitted at least one BaselineCheckIn in the
+        window.  Returns 0-100 float, or None when there are no active users.
+        """
+        user_filters = {'is_active': True}
+        if company:
+            user_filters['company'] = company
+
+        total_users = EndUser.objects.filter(**user_filters).count()
+        if total_users == 0:
+            return None
+
+        checkin_filters = {
+            'checkin_timestamp__date__gte': start,
+            'checkin_timestamp__date__lte': end,
+        }
+        if company:
+            checkin_filters['user__company'] = company
+
+        logged_count = (
+            BaselineCheckIn.objects
+            .filter(**checkin_filters)
+            .values('user_id')
+            .distinct()
+            .count()
+        )
+        return (logged_count / total_users) * 100
+
+    def _avg_wellness(self, company, start, end):
+        """
+        Average overall wellness score computed per check-in using the
+        formula already defined on BaselineCheckIn.wellness_score:
+            (energy_level * 3.5) + ((10 - stress_level) * 3.5) + 30
+
+        Expressed as a 0-100 float.
+        """
+        filters = {
+            'checkin_timestamp__date__gte': start,
+            'checkin_timestamp__date__lte': end,
+            'energy_level__isnull': False,
+            'stress_level__isnull': False,
+        }
+        if company:
+            filters['user__company'] = company
+
+        result = BaselineCheckIn.objects.filter(**filters).aggregate(
+            avg_energy=Avg('energy_level'),
+            avg_stress=Avg('stress_level'),
+        )
+
+        avg_e = result['avg_energy']
+        avg_s = result['avg_stress']
+        if avg_e is None or avg_s is None:
+            return None
+
+        return round((avg_e * 3.5) + ((10 - avg_s) * 3.5) + 30, 2)
+
+    def _avg_energy(self, company, start, end):
+        """
+        Average energy_level (1-10) from BaselineCheckIn.
+        """
+        filters = {
+            'checkin_timestamp__date__gte': start,
+            'checkin_timestamp__date__lte': end,
+            'energy_level__isnull': False,
+        }
+        if company:
+            filters['user__company'] = company
+
+        result = BaselineCheckIn.objects.filter(**filters).aggregate(
+            avg=Avg('energy_level')
+        )
+        return result['avg']
+
+    def _avg_sleep(self, company, start, end):
+        """
+        Average sleep in hours, converted from PhysicalActivityMetric.sleep_minutes.
+        """
+        filters = {
+            'recorded_at__date__gte': start,
+            'recorded_at__date__lte': end,
+            'sleep_minutes__isnull': False,
+        }
+        if company:
+            filters['user__company'] = company
+
+        result = PhysicalActivityMetric.objects.filter(**filters).aggregate(
+            avg_sleep_min=Avg('sleep_minutes')
+        )
+        avg_min = result['avg_sleep_min']
+        if avg_min is None:
+            return None
+        return round(avg_min / 60, 2)
+
     def _steps_count(self, company, start: date, end: date):
         """Average daily step count from PhysicalActivityMetric."""
         filters = {
@@ -191,17 +280,97 @@ class AggregateStatsView(APIView):
             **filters).aggregate(avg=Avg('steps_count'))
         return result['avg']
 
+    def _community_visitors(self, company, start: date, end: date):
+        """% of active users who posted or interacted (liked/commented) in the window."""
+        user_filters = {'is_active': True}
+        if company:
+            user_filters['company'] = company
+        total_active = EndUser.objects.filter(**user_filters).count()
+        if total_active == 0:
+            return None
+
+        post_filters = {'created_at__date__gte': start,
+                        'created_at__date__lte': end}
+        interaction_filters = {
+            'created_at__date__gte': start, 'created_at__date__lte': end}
+        if company:
+            post_filters['user__company'] = company
+            interaction_filters['user__company'] = company
+
+        poster_ids = set(
+            CommunityPost.objects.filter(**post_filters)
+            .values_list('user_id', flat=True).distinct()
+        )
+        engager_ids = set(
+            PostInteraction.objects.filter(**interaction_filters)
+            .values_list('user_id', flat=True).distinct()
+        )
+        visitor_count = len(poster_ids | engager_ids)
+
+        return round((visitor_count / total_active) * 100, 2)
+
+    def _community_engagement(self, company, start: date, end: date):
+        """% of active users who liked or commented on a post in the window."""
+        user_filters = {'is_active': True}
+        if company:
+            user_filters['company'] = company
+        total_active = EndUser.objects.filter(**user_filters).count()
+        if total_active == 0:
+            return None
+
+        interaction_filters = {
+            'created_at__date__gte': start, 'created_at__date__lte': end}
+        if company:
+            interaction_filters['user__company'] = company
+
+        engager_count = (
+            PostInteraction.objects.filter(**interaction_filters)
+            .values('user_id').distinct().count()
+        )
+        return round((engager_count / total_active) * 100, 2)
+
+    def _community_posters(self, company, start: date, end: date):
+        """% of active users who created at least one post in the window."""
+        user_filters = {'is_active': True}
+        if company:
+            user_filters['company'] = company
+        total_active = EndUser.objects.filter(**user_filters).count()
+        if total_active == 0:
+            return None
+
+        post_filters = {'created_at__date__gte': start,
+                        'created_at__date__lte': end}
+        if company:
+            post_filters['user__company'] = company
+
+        poster_count = (
+            CommunityPost.objects.filter(**post_filters)
+            .values('user_id').distinct().count()
+        )
+        return round((poster_count / total_active) * 100, 2)
+
+    def _community_total_posts(self, company, start: date, end: date):
+        """Raw count of community posts created in the window."""
+        post_filters = {'created_at__date__gte': start,
+                        'created_at__date__lte': end}
+        if company:
+            post_filters['user__company'] = company
+        return CommunityPost.objects.filter(**post_filters).count()
+
     METRIC_DISPATCH = {
         'engagement_score': _engagement_score,
-        'overall_mood':     _overall_mood,
         'active_users':     _active_users,
         'course_completion': _course_completion,
+        'tracker_log_rate':  _tracker_log_rate,
+        'avg_wellness':      _avg_wellness,
+        'avg_energy':        _avg_energy,
+        'avg_sleep':         _avg_sleep,
         'steps_count':      _steps_count,
+        'community_visitors':     _community_visitors,
+        'community_engagement':   _community_engagement,
+        'community_posters':      _community_posters,
+        'community_total_posts':  _community_total_posts,
     }
-
-    # -----------------------------------------------------------------------
-    # Helpers
-    # -----------------------------------------------------------------------
 
     @staticmethod
     def _parse_date(value: str, param_name: str) -> date:
@@ -228,10 +397,6 @@ class AggregateStatsView(APIView):
             prev_end = end - timedelta(days=1)
         return prev_start, prev_end
 
-    # -----------------------------------------------------------------------
-    # Request handler
-    # -----------------------------------------------------------------------
-
     def get(self, request):
         raw_start = request.query_params.get('start_date')
         raw_end = request.query_params.get('end_date')
@@ -247,8 +412,10 @@ class AggregateStatsView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        raw_start = request.query_params.get('start_date') or request.query_params.get('start')
-        raw_end = request.query_params.get('end_date') or request.query_params.get('end')
+        raw_start = request.query_params.get(
+            'start_date') or request.query_params.get('start')
+        raw_end = request.query_params.get(
+            'end_date') or request.query_params.get('end')
 
         if raw_start and raw_end:
             try:
@@ -346,9 +513,12 @@ class BurnoutRiskSummaryView(APIView):
             raise ValueError(f"{name} must be YYYY-MM-DD")
 
     def get(self, request):
-        raw_start = request.query_params.get('start_date') or request.query_params.get('start')
-        raw_end = request.query_params.get('end_date') or request.query_params.get('end')
-        granularity = (request.query_params.get('granularity') or 'month').strip().lower()
+        raw_start = request.query_params.get(
+            'start_date') or request.query_params.get('start')
+        raw_end = request.query_params.get(
+            'end_date') or request.query_params.get('end')
+        granularity = (request.query_params.get(
+            'granularity') or 'month').strip().lower()
 
         if not raw_start or not raw_end:
             return Response(
@@ -504,9 +674,12 @@ class ParticipationTrendsView(APIView):
             raise ValueError(f"{name} must be YYYY-MM-DD")
 
     def get(self, request):
-        raw_start = request.query_params.get('start_date') or request.query_params.get('start')
-        raw_end = request.query_params.get('end_date') or request.query_params.get('end')
-        granularity = (request.query_params.get('granularity') or 'month').strip().lower()
+        raw_start = request.query_params.get(
+            'start_date') or request.query_params.get('start')
+        raw_end = request.query_params.get(
+            'end_date') or request.query_params.get('end')
+        granularity = (request.query_params.get(
+            'granularity') or 'month').strip().lower()
 
         if not raw_start or not raw_end:
             return Response(
@@ -636,8 +809,10 @@ class ParticipationTrendsView(APIView):
                 **values,
             })
 
-        max_habit = max((item['habitCheckins'] for item in raw_chart), default=0)
-        max_posts = max((item['communityPosts'] for item in raw_chart), default=0)
+        max_habit = max((item['habitCheckins']
+                        for item in raw_chart), default=0)
+        max_posts = max((item['communityPosts']
+                        for item in raw_chart), default=0)
         max_mood = max((item['moodCheckins'] for item in raw_chart), default=0)
 
         def to_percent(value, max_value):
@@ -677,7 +852,8 @@ class ParticipationTrendsView(APIView):
 
         lowest = min(
             (
-                (row['month'], row['habitCheckins'] + row['communityPosts'] + row['moodCheckins'])
+                (row['month'], row['habitCheckins'] +
+                 row['communityPosts'] + row['moodCheckins'])
                 for row in chart_data
             ),
             default=None,
