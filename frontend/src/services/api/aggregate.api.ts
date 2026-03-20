@@ -41,9 +41,6 @@ export const fetchEngagementScore = (range: TimeInterval): Promise<AggregateData
 export const fetchActiveUsers = (range: TimeInterval): Promise<AggregateData> =>
   fetchAggregateMetric(range, "active_users", "Active Users");
 
-export const fetchCourseCompletionScore = (range: TimeInterval): Promise<AggregateData> =>
-  fetchAggregateMetric(range, "course_completion", "Course Completion Score");
-
 export const fetchTrackerLogRate = (range: TimeInterval): Promise<AggregateData> =>
   fetchAggregateMetric(range, "tracker_log_rate", "Tracker Log Rate");
 
@@ -79,3 +76,15 @@ export const fetchStepsLogRate = (range: TimeInterval): Promise<AggregateData> =
 
 export const fetchAvgCalories = (range: TimeInterval): Promise<AggregateData> =>
   fetchAggregateMetric(range, "avg_calories", "Average Calories Burned");
+
+export const fetchCourseCompletionScore = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "course_completion", "Course Completion Score");
+
+export const fetchCourseEnrollmentRate = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "course_enrollment_rate", "Course Enrollment Rate");
+
+export const fetchAvgCourseProgress = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "avg_course_progress", "Average Course Progress");
+
+export const fetchAvgCourseCompletionDays = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "avg_course_completion_days", "Average Completion Time");

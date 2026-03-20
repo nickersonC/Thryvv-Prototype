@@ -82,7 +82,6 @@ class AggregateStatsView(APIView):
     SUPPORTED_METRICS = {
         'engagement_score',
         'active_users',
-        'course_completion',
         'tracker_log_rate',
         'avg_wellness',
         'avg_energy',
@@ -95,6 +94,10 @@ class AggregateStatsView(APIView):
         'total_steps',
         'avg_steps',
         'avg_calories',
+        'course_completion',
+        'course_enrollment_rate',
+        'avg_course_completion_days',
+        'avg_course_progress',
     }
 
     # -----------------------------------------------------------------------
@@ -122,7 +125,9 @@ class AggregateStatsView(APIView):
     # -----------------------------------------------------------------------
 
     def _engagement_score(self, company, start: date, end: date):
-        """Average engagement score from DailyWellnessMetric (0-100)."""
+        """
+        Average engagement score from DailyWellnessMetric (0-100).
+        """
         filters = {'date__gte': start, 'date__lte': end}
         if company:
             filters['company'] = company
@@ -152,24 +157,6 @@ class AggregateStatsView(APIView):
             return None
 
         return (active_users / total_users) * 100
-
-    def _course_completion(self, company, start: date, end: date):
-        """
-        Percentage of enrollments (enrolled within the window) with status='Completed'.
-        Returns 0-100 float, or None if there are no enrollments in the window.
-        """
-        filters = {
-            'enrolled_at__date__gte': start,
-            'enrolled_at__date__lte': end,
-        }
-        if company:
-            filters['user__company'] = company
-        enrollments = UserCourseEnrollment.objects.filter(**filters)
-        total = enrollments.count()
-        if total == 0:
-            return None
-        completed = enrollments.filter(status='Completed').count()
-        return (completed / total) * 100
 
     # -----------------------------------------------------------------------
     # Sentiment
@@ -275,7 +262,9 @@ class AggregateStatsView(APIView):
     # -----------------------------------------------------------------------
 
     def _community_visitors(self, company, start: date, end: date):
-        """% of active users who posted or interacted (liked/commented) in the window."""
+        """
+        % of active users who posted or interacted (liked/commented) in the window.
+        """
         user_filters = {'is_active': True}
         if company:
             user_filters['company'] = company
@@ -304,7 +293,9 @@ class AggregateStatsView(APIView):
         return round((visitor_count / total_active) * 100, 2)
 
     def _community_engagement(self, company, start: date, end: date):
-        """% of active users who liked or commented on a post in the window."""
+        """
+        % of active users who liked or commented on a post in the window.
+        """
         user_filters = {'is_active': True}
         if company:
             user_filters['company'] = company
@@ -324,7 +315,9 @@ class AggregateStatsView(APIView):
         return round((engager_count / total_active) * 100, 2)
 
     def _community_posters(self, company, start: date, end: date):
-        """% of active users who created at least one post in the window."""
+        """
+        % of active users who created at least one post in the window.
+        """
         user_filters = {'is_active': True}
         if company:
             user_filters['company'] = company
@@ -344,7 +337,9 @@ class AggregateStatsView(APIView):
         return round((poster_count / total_active) * 100, 2)
 
     def _community_total_posts(self, company, start: date, end: date):
-        """Raw count of community posts created in the window."""
+        """
+        Raw count of community posts created in the window.
+        """
         post_filters = {'created_at__date__gte': start,
                         'created_at__date__lte': end}
         if company:
@@ -356,7 +351,9 @@ class AggregateStatsView(APIView):
     # -----------------------------------------------------------------------
 
     def _avg_steps(self, company, start: date, end: date):
-        """Average daily step count from PhysicalActivityMetric."""
+        """
+        Average daily step count from PhysicalActivityMetric.
+        """
         filters = {
             'recorded_at__date__gte': start,
             'recorded_at__date__lte': end,
@@ -368,7 +365,9 @@ class AggregateStatsView(APIView):
         return result['avg']
 
     def _steps_log_rate(self, company, start: date, end: date):
-        """% of active users who logged at least one PhysicalActivityMetric in the window."""
+        """
+        % of active users who logged at least one PhysicalActivityMetric in the window.
+        """
         user_filters = {'is_active': True}
         if company:
             user_filters['company'] = company
@@ -390,7 +389,9 @@ class AggregateStatsView(APIView):
         return round((logged_count / total_active) * 100, 2)
 
     def _total_steps(self, company, start: date, end: date):
-        """Sum of all steps logged across all users in the window."""
+        """
+        Sum of all steps logged across all users in the window.
+        """
         filters = {
             'recorded_at__date__gte': start,
             'recorded_at__date__lte': end,
@@ -402,7 +403,9 @@ class AggregateStatsView(APIView):
         return result['total']
 
     def _avg_calories(self, company, start: date, end: date):
-        """Average daily calories burned from PhysicalActivityMetric."""
+        """
+        Average daily calories burned from PhysicalActivityMetric.
+        """
         filters = {
             'recorded_at__date__gte': start,
             'recorded_at__date__lte': end,
@@ -414,10 +417,93 @@ class AggregateStatsView(APIView):
             **filters).aggregate(avg=Avg('calories_burned'))
         return result['avg']
 
+    # -----------------------------------------------------------------------
+    # Course Management
+    # -----------------------------------------------------------------------
+
+    def _course_completion(self, company, start: date, end: date):
+        """
+        Percentage of enrollments (enrolled within the window) with status='Completed'.
+        """
+        filters = {
+            'enrolled_at__date__gte': start,
+            'enrolled_at__date__lte': end,
+        }
+        if company:
+            filters['user__company'] = company
+        enrollments = UserCourseEnrollment.objects.filter(**filters)
+        total = enrollments.count()
+        if total == 0:
+            return None
+        completed = enrollments.filter(status='Completed').count()
+        return (completed / total) * 100
+
+    def _course_enrollment_rate(self, company, start: date, end: date):
+        """
+        % of users who enrolled in at least one course in the window.
+        """
+        user_filters = {'is_active': True}
+        if company:
+            user_filters['company'] = company
+        total_active = EndUser.objects.filter(**user_filters).count()
+        if total_active == 0:
+            return None
+
+        filters = {
+            'enrolled_at__date__gte': start,
+            'enrolled_at__date__lte': end,
+        }
+        if company:
+            filters['user__company'] = company
+
+        enrolled_users = (
+            UserCourseEnrollment.objects.filter(**filters)
+            .values('user_id').distinct().count()
+        )
+        return round((enrolled_users / total_active) * 100, 2)
+
+    def _course_avg_completion_days(self, company, start: date, end: date):
+        """
+        Average days from enrolled_at to completed_at for courses completed within the window.
+        """
+        filters = {
+            'completed_at__date__gte': start,
+            'completed_at__date__lte': end,
+            'status': 'Completed',
+            'completed_at__isnull': False,
+        }
+        if company:
+            filters['user__company'] = company
+
+        enrollments = UserCourseEnrollment.objects.filter(**filters)
+        if not enrollments.exists():
+            return None
+
+        total_days = sum(
+            (e.completed_at.date() - e.enrolled_at.date()).days
+            for e in enrollments
+        )
+        return round(total_days / enrollments.count(), 2)
+
+    def _course_avg_progress(self, company, start: date, end: date):
+        """
+        Average progress_percent across all enrollments active in the window
+        """
+        filters = {
+            'enrolled_at__date__gte': start,
+            'enrolled_at__date__lte': end,
+        }
+        if company:
+            filters['user__company'] = company
+
+        result = UserCourseEnrollment.objects.filter(**filters).aggregate(
+            avg=Avg('progress_percent')
+        )
+        return result['avg']
+
     METRIC_DISPATCH = {
         'engagement_score': _engagement_score,
         'active_users':     _active_users,
-        'course_completion': _course_completion,
         'tracker_log_rate':  _tracker_log_rate,
         'avg_wellness':      _avg_wellness,
         'avg_energy':        _avg_energy,
@@ -430,7 +516,10 @@ class AggregateStatsView(APIView):
         'total_steps':          _total_steps,
         'avg_steps':             _avg_steps,
         'avg_calories':          _avg_calories,
-
+        'course_completion':       _course_completion,
+        'course_enrollment_rate': _course_enrollment_rate,
+        'avg_course_completion_days': _course_avg_completion_days,
+        'avg_course_progress': _course_avg_progress,
     }
 
     @staticmethod

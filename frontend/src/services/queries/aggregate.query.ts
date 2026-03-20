@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTimeInterval } from "../../context/TimeInterval.context";
 import {
-  fetchCourseCompletionScore,
   fetchEngagementScore,
   fetchActiveUsers,
   fetchTrackerLogRate,
@@ -16,16 +15,12 @@ import {
   fetchTotalSteps,
   fetchAvgCalories,
   fetchStepsLogRate,
+  fetchCourseCompletionScore,
+  fetchAvgCourseCompletionDays,
+  fetchAvgCourseProgress,
+  fetchCourseEnrollmentRate,
 } from "../api/aggregate.api";
 
-
-export const useCourseCompletionQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["courseCompletionScore", timeInterval],
-    queryFn: () => fetchCourseCompletionScore(timeInterval),
-  });
-};
 
 export const useEngagementQuery = () => {
   const { timeInterval } = useTimeInterval();
@@ -136,6 +131,38 @@ export const useAvgCaloriesQuery = () => {
   return useQuery({
     queryKey: ["avgCalories", timeInterval],
     queryFn: () => fetchAvgCalories(timeInterval),
+  });
+};
+
+export const useCourseCompletionQuery = () => {
+  const { timeInterval } = useTimeInterval();
+  return useQuery({
+    queryKey: ["courseCompletionScore", timeInterval],
+    queryFn: () => fetchCourseCompletionScore(timeInterval),
+  });
+};
+
+export const useCourseEnrollmentRateQuery = () => {
+  const { timeInterval } = useTimeInterval();
+  return useQuery({
+    queryKey: ["courseEnrollmentRate", timeInterval],
+    queryFn: () => fetchCourseEnrollmentRate(timeInterval),
+  });
+};
+
+export const useAvgCourseProgressQuery = () => {
+  const { timeInterval } = useTimeInterval();
+  return useQuery({
+    queryKey: ["avgCourseProgress", timeInterval],
+    queryFn: () => fetchAvgCourseProgress(timeInterval),
+  });
+};
+
+export const useAvgCourseCompletionDaysQuery = () => {
+  const { timeInterval } = useTimeInterval();
+  return useQuery({
+    queryKey: ["avgCourseCompletionDays", timeInterval],
+    queryFn: () => fetchAvgCourseCompletionDays(timeInterval),
   });
 };
 
