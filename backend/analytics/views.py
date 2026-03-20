@@ -692,24 +692,36 @@ class ParticipationTrendsView(APIView):
 
 
 class TopicInterestView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def _resolve_company(self, request):
+        auth_header = request.headers.get('Authorization', '')
+        if auth_header.startswith('Token '):
+            raw_token = auth_header.split(' ', 1)[1].strip()
+            try:
+                payload = signing.loads(raw_token, salt='thryvv-company-auth')
+                company_id = payload.get('company_id')
+                return Company.objects.filter(id=company_id).first()
+            except Exception:
+                pass
+        return None
+
     def get(self, request):
-        start_iso = request.GET.get('start')
-        end_iso = request.GET.get('end')
+        start_date = request.GET.get('start')
+        end_date = request.GET.get('end')
 
-        if not start_iso or not end_iso:
+        if not start_date or not end_date:
             return Response({'error': 'start or end of timeframe required'}, status=400)
-
-        start_iso = start_iso.split('Z')[0]
-        end_iso = end_iso.split('Z')[0]
-
-        start_date = datetime.fromisoformat(start_iso)
-        end_date = datetime.fromisoformat(end_iso)
+        
+        company = self._resolve_company(request)
 
         data = {}
 
         posts = CommunityPost.objects.filter(
             created_at__date__gte=start_date,
             created_at__date__lt=end_date,
+            user__company=company
         ).values('topic__name').annotate(count=Count('id'))
         for item in posts:
             topic = item['topic__name']
@@ -718,6 +730,7 @@ class TopicInterestView(APIView):
         appointments = Appointment.objects.filter(
             scheduled_for__date__gte=start_date,
             scheduled_for__date__lt=end_date,
+            user__company=company
         ).values('appointment_type').annotate(count=Count('id'))
         for item in appointments:
             topic = item['appointment_type']
@@ -726,6 +739,7 @@ class TopicInterestView(APIView):
         courses = UserCourseEnrollment.objects.filter(
             enrolled_at__date__gte=start_date,
             enrolled_at__date__lt=end_date,
+            user__company=company
         ).values('course__category').annotate(count=Count('id'))
         for item in courses:
             topic = item['course__category']
@@ -734,6 +748,7 @@ class TopicInterestView(APIView):
         chats = AIChatSession.objects.filter(
             start_time__date__gte=start_date,
             start_time__date__lt=end_date,
+            user__company=company
         ).values('detected_topic').annotate(count=Count('id'))
         for item in chats:
             topic = item['detected_topic']
