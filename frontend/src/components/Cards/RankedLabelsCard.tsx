@@ -1,8 +1,9 @@
 import { Card } from "@mantine/core";
 import "../../styles/index.css";
-import uparrow from "../../assets/vectors/uparrow.svg";
-import downarrow from "../../assets/vectors/downarrow.svg";
 import { TrendingKeyword } from "../../types/trendingKeyword";
+
+const uparrow = "/src/assets/vectors/uparrow.svg";
+const downarrow = "/src/assets/vectors/downarrow.svg";
 
 type TrendArrowProps = {
   direction: TrendingKeyword["trend"];
@@ -10,7 +11,7 @@ type TrendArrowProps = {
 
 type KeywordItemProps = TrendingKeyword;
 
-type TrendingKeywordCardProps = {
+type RankedLabelsCardProps = {
   title?: string;
   subtitle?: string;
   keywords?: TrendingKeyword[];
@@ -34,12 +35,12 @@ function KeywordItem({ rank, keyword, trend }: KeywordItemProps) {
   );
 }
 
-export default function TrendingKeywordCard({
+export default function RankedLabelsCard({
   title = "Trending Keywords",
   subtitle = "Top 5 keywords from community posts & comments",
   keywords = [],
   loading = false,
-}: TrendingKeywordCardProps) {
+}: RankedLabelsCardProps) {
   const leftItems = keywords.filter(
     (_, i) => i % 2 === 0 && i < keywords.length - 1,
   );

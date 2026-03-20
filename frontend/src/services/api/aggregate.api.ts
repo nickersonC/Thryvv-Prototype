@@ -54,7 +54,9 @@ export const fetchCourseCompletionScore = (
 ): Promise<AggregateData> =>
   fetchAggregateMetric(range, "course_completion", "Course Completion Score");
 
-export const fetchTrackerLogRate = (range: TimeInterval): Promise<AggregateData> =>
+export const fetchTrackerLogRate = (
+  range: TimeInterval,
+): Promise<AggregateData> =>
   fetchAggregateMetric(range, "tracker_log_rate", "Tracker Log Rate");
 
 export const fetchAvgWellness = (range: TimeInterval): Promise<AggregateData> =>
@@ -66,16 +68,24 @@ export const fetchAvgEnergy = (range: TimeInterval): Promise<AggregateData> =>
 export const fetchAvgSleep = (range: TimeInterval): Promise<AggregateData> =>
   fetchAggregateMetric(range, "avg_sleep", "Average Sleep");
 
-export const fetchCommunityVisitors = (range: TimeInterval): Promise<AggregateData> =>
+export const fetchCommunityVisitors = (
+  range: TimeInterval,
+): Promise<AggregateData> =>
   fetchAggregateMetric(range, "community_visitors", "Users Who Visit");
 
-export const fetchCommunityEngagement = (range: TimeInterval): Promise<AggregateData> =>
+export const fetchCommunityEngagement = (
+  range: TimeInterval,
+): Promise<AggregateData> =>
   fetchAggregateMetric(range, "community_engagement", "Users Who Engage");
 
-export const fetchCommunityPosters = (range: TimeInterval): Promise<AggregateData> =>
+export const fetchCommunityPosters = (
+  range: TimeInterval,
+): Promise<AggregateData> =>
   fetchAggregateMetric(range, "community_posters", "Users Who Post");
 
-export const fetchCommunityTotalPosts = (range: TimeInterval): Promise<AggregateData> =>
+export const fetchCommunityTotalPosts = (
+  range: TimeInterval,
+): Promise<AggregateData> =>
   fetchAggregateMetric(range, "community_total_posts", "Total Posts");
 
 export const fetchBPSScore = async (
@@ -89,3 +99,27 @@ export const fetchStepsScore = async (
 ): Promise<AggregateData> => {
   return fetchAggregateMetric(range, "steps_count", "Steps Score");
 };
+
+const mockAggregateMetric = (
+  title: string,
+  value = 0,
+  change = 0,
+): AggregateData => ({
+  title,
+  value,
+  change,
+});
+
+export const fetchEnrollmentRate = async (
+  _range: TimeInterval,
+): Promise<AggregateData> => mockAggregateMetric("Enrollment Rate", 0, 0);
+
+export const fetchAverageCompletionTime = async (
+  _range: TimeInterval,
+): Promise<AggregateData> =>
+  mockAggregateMetric("Average Completion Time", 0, 0);
+
+export const fetchBestPerformingCourse = async (
+  _range: TimeInterval,
+): Promise<AggregateData> =>
+  mockAggregateMetric("Best Performing Course", 0, 0);

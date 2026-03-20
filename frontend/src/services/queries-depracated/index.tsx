@@ -3,7 +3,14 @@ export {
   useEngagementQuery,
   useMoodQuery,
   useActiveUsersQuery,
-  //To add more
+  useTrackerLogRateQuery,
+  useAvgWellnessQuery,
+  useAvgEnergyQuery,
+  useAvgSleepQuery,
+  useCommunityVisitorsQuery,
+  useCommunityEngagementQuery,
+  useCommunityPostersQuery,
+  useCommunityTotalPostsQuery,
 } from "./aggregate.query";
 export { useTopicInterestQuery } from "./piechart.query";
 export { useTrendingKeywordQuery } from "./trendingKeyword.query";
