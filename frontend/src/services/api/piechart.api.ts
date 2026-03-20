@@ -1,20 +1,21 @@
 import { TimeInterval } from "../../types/timeInterval";
-import { PieChartData } from "../../types/piechart";
+import { PieChartData, PieSlice } from "../../types/piechart";
 import { requestJson } from "./client.api";
 
-type PieApiRow = {
-  name: string;
-  value: number;
-};
+const toISODate = (date: Date) => date.toISOString().split("T")[0];
 
 export const fetchPieChartData = async (
   range: TimeInterval,
 ): Promise<PieChartData> => {
-  const data = await requestJson<PieApiRow[]>("/topics", {
+  const inclusiveEnd = new Date(range.end);
+  inclusiveEnd.setDate(inclusiveEnd.getDate() - 1);
+
+  const data = await requestJson<PieSlice[]>("/topics", {
     authRequired: false,
+    includeAuthHeader: true,
     params: {
-      start: range.start.toISOString(),
-      end: range.end.toISOString(),
+      start: toISODate(range.start),
+      end: toISODate(inclusiveEnd)
     },
   });
 

@@ -3,7 +3,7 @@ import AggregateStatsCard from "../Cards/AggregateStatsCard";
 import TimeSelectorNav from "../TimeSelectorNav/TimeSelectorNav";
 import PieChartCard from "../Cards/PieChartCard";
 import TrendingKeywordCard from "../Cards/TrendingKeywordCard";
-import BurnoutRiskCard from "../Cards/BurnoutRiskCard";
+import ProportionCard from "../Cards/ProportionCard";
 import LineChartCard from "../Cards/LineChartCard";
 import { useTimeInterval } from "../../context/TimeInterval.context";
 import {
@@ -15,7 +15,7 @@ import {
 import { useTopicInterestQuery } from "../../services/queries/piechart.query";
 import { useTrendingKeywordQuery } from "../../services/queries/trendingKeyword.query";
 import { useParticipationTrendsQuery } from "../../services/queries/participationTrends.query";
-import { useBurnoutRiskQuery } from "../../services/queries/burnoutRisk.query";
+import { useBurnoutRiskQuery } from "../../services/queries/proportionChart.query";
 
 interface DashboardProps {
   title?: string;
@@ -117,7 +117,7 @@ const Dashboard = ({
           />
         </div>
         <div className="burnout-section">
-          <BurnoutRiskCard
+          <ProportionCard
             title="Burnout Risk"
             chartData={burnoutRiskData?.chartData ?? []}
             segments={burnoutRiskData?.segments ?? []}

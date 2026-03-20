@@ -1,5 +1,5 @@
 import { Card } from "@mantine/core";
-import "../../App.css";
+import "../../styles/index.css";
 import uparrow from "../../assets/vectors/uparrow.svg";
 import downarrow from "../../assets/vectors/downarrow.svg";
 import { TrendingKeyword } from "../../types/trendingKeyword";

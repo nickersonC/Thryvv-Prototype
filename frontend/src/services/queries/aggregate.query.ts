@@ -1,5 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
-import { useTimeInterval } from "../../context/TimeInterval.context";
 import {
   fetchBPSScore,
   fetchCourseCompletionScore,
@@ -15,39 +13,21 @@ import {
   fetchCommunityPosters,
   fetchCommunityTotalPosts,
 } from "../api/aggregate.api";
+import { useIntervalQuery } from "./useIntervalQuery";
 
-export const useBPSQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["bpsScore", timeInterval],
-    queryFn: () => fetchBPSScore(timeInterval),
-  });
-};
+export const useBPSQuery = () => useIntervalQuery(["bpsScore"], fetchBPSScore);
 
-export const useStepsQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["stepsScore", timeInterval],
-    queryFn: () => fetchStepsScore(timeInterval),
-  });
-};
+export const useStepsQuery = () =>
+  useIntervalQuery(["stepsScore"], fetchStepsScore);
 
-export const useCourseCompletionQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["courseCompletionScore", timeInterval],
-    queryFn: () => fetchCourseCompletionScore(timeInterval),
-  });
-};
+export const useCourseCompletionQuery = () =>
+  useIntervalQuery(["courseCompletionScore"], fetchCourseCompletionScore);
 
+export const useEngagementQuery = () =>
+  useIntervalQuery(["engagementScore"], fetchEngagementScore);
 
-export const useEngagementQuery = () => {
-  const { timeInterval } = useTimeInterval();
-  return useQuery({
-    queryKey: ["engagementScore", timeInterval],
-    queryFn: () => fetchEngagementScore(timeInterval),
-  });
-};
+export const useMoodQuery = () =>
+  useIntervalQuery(["moodScore"], fetchMoodScore);
 
 export const useActiveUsersQuery = () => {
   const { timeInterval } = useTimeInterval();
@@ -120,3 +100,5 @@ export const useCommunityTotalPostsQuery = () => {
     queryFn: () => fetchCommunityTotalPosts(timeInterval),
   });
 };
+export const useActiveUsersQuery = () =>
+  useIntervalQuery(["activeUsers"], fetchActiveUsers);
