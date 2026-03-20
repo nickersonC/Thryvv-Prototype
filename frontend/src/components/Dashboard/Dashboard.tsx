@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import TimeSelectorNav from "../TimeSelectorNav/TimeSelectorNav";
 import { useTimeInterval } from "../../context/TimeInterval.context";
+import { Granularity, TimeInterval } from "../../types/timeInterval";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -35,9 +36,9 @@ export interface DashboardSkeletonProps {
   sections?: DashboardSection[];
   minSelectableDate?: Date;
   maxSelectableDate?: Date;
-  initialGranularity?: "day" | "week" | "month" | "year";
-  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
-  onIntervalChange?: (interval: unknown) => void;
+  initialGranularity?: Granularity;
+  weekStartsOn?: 0 | 1;
+  onIntervalChange?: (interval: TimeInterval) => void;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -56,7 +57,7 @@ const DashboardSkeleton = ({
   const defaultMin = useMemo(() => new Date(2016, 0, 1), []);
   const defaultMax = useMemo(() => new Date(), []);
 
-  const handleIntervalChange = (interval: unknown) => {
+  const handleIntervalChange = (interval: TimeInterval) => {
     setTimeInterval(interval);
     onIntervalChange?.(interval);
   };
@@ -85,7 +86,7 @@ const DashboardSkeleton = ({
               <React.Fragment key={slotKey}>{node}</React.Fragment>
             ))}
           </div>
-        ) : null
+        ) : null,
       )}
     </div>
   );

@@ -9,9 +9,7 @@ import {
 import { useCommunityDashboard } from "../services/hooks/useCommunityDashboard";
 
 const CommunityInsights = () => {
-  const {
-    topicInterest, trendingKeywords,
-  } = useCommunityDashboard();
+  const { topicInterest, trendingKeywords } = useCommunityDashboard();
 
   return (
     <DashboardSkeleton
@@ -23,27 +21,19 @@ const CommunityInsights = () => {
           slots: [
             {
               key: "visit",
-              node: <AggregateStatsCard 
-              title="Visit Rate" />,
+              node: <AggregateStatsCard title="Visit Rate" />,
             },
             {
               key: "like-comment",
-              node: <AggregateStatsCard 
-              title="Like/Comment Rate" 
-              />,
+              node: <AggregateStatsCard title="Like/Comment Rate" />,
             },
             {
               key: "post",
-              node: <AggregateStatsCard 
-              title="Post Rate" 
-              />,
+              node: <AggregateStatsCard title="Post Rate" />,
             },
             {
               key: "total-post",
-              node: <AggregateStatsCard 
-              title="Total Posts" 
-
-              />,
+              node: <AggregateStatsCard title="Total Posts" />,
             },
           ],
         },
@@ -53,15 +43,11 @@ const CommunityInsights = () => {
           slots: [
             {
               key: "community",
-              node: <LineChartCard 
-              title="Community Trends" 
-              />,
+              node: <LineChartCard title="Community Trends" />,
             },
             {
               key: "total-posting",
-              node: <LineChartCard 
-              title="Total Posting Distribution" 
-              />,
+              node: <LineChartCard title="Total Posting Distribution" />,
             },
           ],
         },
@@ -71,17 +57,23 @@ const CommunityInsights = () => {
           slots: [
             {
               key: "keywords",
-              node: <TrendingKeywordCard 
-              title="Trending Keywords" 
-              keywords={trendingKeywords.data ?? []} 
-              loading={trendingKeywords.isLoading} />,
+              node: (
+                <TrendingKeywordCard
+                  title="Trending Keywords"
+                  keywords={trendingKeywords.data ?? []}
+                  loading={trendingKeywords.isLoading}
+                />
+              ),
             },
             {
               key: "topic-interest",
-              node: <PieChartCard 
-              title="Topic Interest Snapshot" 
-              data={topicInterest.data ?? []} 
-              loading={topicInterest.isLoading} />,
+              node: (
+                <PieChartCard
+                  title="Topic Interest Snapshot"
+                  data={topicInterest.data ?? []}
+                  loading={topicInterest.isLoading}
+                />
+              ),
             },
           ],
         },
@@ -89,6 +81,5 @@ const CommunityInsights = () => {
     />
   );
 };
-
 
 export default CommunityInsights;

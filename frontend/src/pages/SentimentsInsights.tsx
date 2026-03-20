@@ -11,10 +11,7 @@ import {
 import { useSentimentDashboard } from "../services/hooks/useSentimentDashboard";
 
 const SentimentInsights = () => {
-  const {
-    burnoutRisk,
-    distribution,
-  } = useSentimentDashboard();
+  const { burnoutRisk, distribution } = useSentimentDashboard();
 
   return (
     <DashboardSkeleton
@@ -26,27 +23,19 @@ const SentimentInsights = () => {
           slots: [
             {
               key: "engagement",
-              node: <AggregateStatsCard 
-              title="Log Rate" 
-              />,
+              node: <AggregateStatsCard title="Log Rate" />,
             },
             {
               key: "wellness",
-              node: <AggregateStatsCard 
-              title="Average Wellness Level" 
-              />,
+              node: <AggregateStatsCard title="Average Wellness Level" />,
             },
             {
               key: "energy",
-              node: <AggregateStatsCard 
-              title="Average Energy Level" 
-              />,
+              node: <AggregateStatsCard title="Average Energy Level" />,
             },
             {
               key: "sleep",
-              node: <AggregateStatsCard 
-              title="Average Sleep Quality" 
-              />,
+              node: <AggregateStatsCard title="Average Sleep Quality" />,
             },
           ],
         },
@@ -60,10 +49,13 @@ const SentimentInsights = () => {
             },
             {
               key: "sentiment-distribution",
-              node: <DistributionCard 
-              title="Sentiment Distribution" 
-              metrics={distribution.data ?? []}
-              loading={distribution.isLoading} />,
+              node: (
+                <DistributionCard
+                  title="Sentiment Distribution"
+                  metrics={distribution.data ?? []}
+                  loading={distribution.isLoading}
+                />
+              ),
             },
           ],
         },
@@ -73,16 +65,19 @@ const SentimentInsights = () => {
           slots: [
             {
               key: "mood",
-              node: <BurnoutRiskCard title="Mood Proportion" 
-              />,
+              node: <BurnoutRiskCard title="Mood Proportion" />,
             },
             {
               key: "burnout",
-              node: <BurnoutRiskCard title="Burnout Risk" 
-              chartData={burnoutRisk.data?.chartData ?? []} 
-              segments={burnoutRisk.data?.segments ?? []} 
-              alertText={burnoutRisk.data?.alertText} 
-              loading={burnoutRisk.isLoading} />,
+              node: (
+                <BurnoutRiskCard
+                  title="Burnout Risk"
+                  chartData={burnoutRisk.data?.chartData ?? []}
+                  segments={burnoutRisk.data?.segments ?? []}
+                  alertText={burnoutRisk.data?.alertText}
+                  loading={burnoutRisk.isLoading}
+                />
+              ),
             },
           ],
         },
