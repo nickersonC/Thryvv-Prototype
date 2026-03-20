@@ -4,8 +4,8 @@ from rest_framework import status
 from django.contrib.auth import authenticate
 from rest_framework.permissions import AllowAny
 from rest_framework.authtoken.models import Token
-from django.db.models import Avg, Count, F
-from django.db.models.functions import TruncDay, TruncMonth, TruncDate
+from django.db.models import Avg, Count, F, Case, When, Value, CharField
+from django.db.models.functions import TruncDay, TruncMonth
 from datetime import date, datetime, timedelta
 from dateutil.relativedelta import relativedelta
 from django.core import signing
@@ -1008,6 +1008,127 @@ class MoodProportionsView(APIView):
                 {"key": "low", "label": "Positive", "value": 0},
                 {"key": "moderate", "label": "Neutral", "value": 0},
                 {"key": "high", "label": "Negative", "value": 0},
+            ],
+            "alert_text": alert_text
+        })
+
+class CourseCompletionProportionsView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def _resolve_company(self, request):
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Token "):
+            raw_token = auth_header.split(" ", 1)[1].strip()
+            try:
+                payload = signing.loads(raw_token, salt="thryvv-company-auth")
+                company_id = payload.get("company_id")
+                return Company.objects.filter(id=company_id).first()
+            except Exception:
+                pass
+        return None
+
+    def _parse_date(self, value):
+        return datetime.strptime(value, "%Y-%m-%d").date()
+
+    def get(self, request):
+        raw_start = request.query_params.get("start_date") or request.query_params.get("start")
+        raw_end = request.query_params.get("end_date") or request.query_params.get("end")
+        granularity = (request.query_params.get("granularity") or "month").lower()
+
+        if not raw_start or not raw_end:
+            return Response({"error": "start_date and end_date are required"}, status=400)
+
+        start_date = self._parse_date(raw_start)
+        end_date = self._parse_date(raw_end)
+
+        company = self._resolve_company(request)
+
+        qs = UserCourseEnrollment.objects.filter(
+            enrolled_at__date__gte=start_date,
+            enrolled_at__date__lte=end_date
+        )
+
+        if company:
+            qs = qs.filter(user__company=company)
+
+        period_field = TruncMonth if granularity == 'year' else TruncDay
+
+        rows = (
+            qs.annotate(
+                period=period_field("enrolled_at"),
+                segment=Case(
+                    When(progress_percent__lte=33, then=Value("low")),
+                    When(progress_percent__lte=66, then=Value("moderate")),
+                    default=Value("high"),
+                    output_field=CharField(),
+                )
+            )
+            .values("period", "segment")
+            .annotate(total=Count("id"))
+            .order_by("period")
+        )
+
+        def normalize(p):
+            return p.date() if hasattr(p, "date") else p
+
+        periods = []
+        cursor = start_date
+
+        if granularity == "year":
+            cursor = start_date.replace(day=1)
+            end_cursor = end_date.replace(day=1)
+
+            while cursor <= end_cursor:
+                periods.append(cursor)
+                cursor = (cursor + timedelta(days=32)).replace(day=1)
+        else:
+            while cursor <= end_date:
+                periods.append(cursor)
+                cursor += timedelta(days=1)
+
+        buckets = {
+            p: {"low": 0, "moderate": 0, "high": 0}
+            for p in periods
+        }
+
+        for r in rows:
+            period = normalize(r["period"])
+            segment = r["segment"]
+
+            if period not in buckets:
+                continue
+
+            buckets[period][segment] += r["total"]
+
+        chart_data = []
+
+        for p in periods:
+            values = buckets[p]
+            total = sum(values.values()) or 1
+
+            chart_data.append({
+                "month": p.strftime("%b %Y" if granularity == "year" else "%d %b"),
+                "low": round(values["low"] / total * 100),
+                "moderate": round(values["moderate"] / total * 100),
+                "high": round(values["high"] / total * 100),
+                "sort_key": p
+            })
+
+        chart_data.sort(key=lambda x: x["sort_key"])
+
+        for item in chart_data:
+            item.pop("sort_key")
+
+        peak_low = max((item['low'] for item in chart_data), default=0)
+        alert_text = 'Low completion segment peaked above 50%' if peak_low > 50 else None
+
+        return Response({
+            "chart_data": chart_data,
+            "segments": [
+                {"key": "low", "label": "0–33%", "value": 0},
+                {"key": "moderate", "label": "34–66%", "value": 0},
+                {"key": "high", "label": "67–100%", "value": 0},
             ],
             "alert_text": alert_text
         })

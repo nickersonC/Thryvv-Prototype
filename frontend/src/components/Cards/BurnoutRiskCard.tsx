@@ -28,8 +28,9 @@ type TooltipEntry = {
 
 type CustomTooltipProps = {
   active?: boolean;
-  payload?: TooltipEntry[];
-  label?: string;
+  payload?: readonly TooltipEntry[];
+  label?: string | number;
+  labelMap: Record<BurnoutSeriesKey, string>;
 };
 
 type BurnoutRiskCardProps = {
@@ -39,9 +40,10 @@ type BurnoutRiskCardProps = {
   segments?: BurnoutSegment[];
   loading?: boolean;
   alertText?: string;
+  tooltipLabelMap?: Record<BurnoutSeriesKey, string>;
 };
 
-const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
+const CustomTooltip = ({ active, payload, label, labelMap }: CustomTooltipProps) => {
   if (!active || !payload?.length) return null;
 
   const order: BurnoutSeriesKey[] = ["high", "moderate", "low"];
@@ -58,9 +60,7 @@ const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
             className="tooltip-dot"
             style={{ background: colors[entry.dataKey] }}
           />
-          <span className="tooltip-name">
-            {entry.dataKey.charAt(0).toUpperCase() + entry.dataKey.slice(1)}
-          </span>
+          <span className="tooltip-name">{labelMap[entry.dataKey]}</span>
           <span
             className="tooltip-val"
             style={{ color: colors[entry.dataKey] }}
@@ -80,6 +80,7 @@ export default function BurnoutRiskCard({
   segments = [],
   loading = false,
   alertText = "⚠ High risk peaked Jun–Aug",
+  tooltipLabelMap = { low: "Low", moderate: "Moderate", high: "High" }
 }: BurnoutRiskCardProps) {
   return (
     <Card
@@ -108,9 +109,7 @@ export default function BurnoutRiskCard({
                 {segment.label}
               </div>
             ))}
-            <span className="trend-label trend-label--warning">
-              {alertText}
-            </span>
+            <span className="trend-label trend-label--warning">{alertText}</span>
           </div>
 
           <div className="chart-container">
@@ -141,7 +140,7 @@ export default function BurnoutRiskCard({
                           stopOpacity={0.08}
                         />
                       </linearGradient>
-                    ),
+                    )
                   )}
                 </defs>
                 <CartesianGrid vertical={false} stroke="rgba(0,0,0,0.05)" />
@@ -168,7 +167,9 @@ export default function BurnoutRiskCard({
                   domain={[0, 100]}
                 />
                 <Tooltip
-                  content={<CustomTooltip />}
+                  content={(props) => (
+                    <CustomTooltip {...props} labelMap={tooltipLabelMap} />
+                  )}
                   cursor={{ stroke: "rgba(0,0,0,0.08)", strokeWidth: 1 }}
                 />
                 <Area
