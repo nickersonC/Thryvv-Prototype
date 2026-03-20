@@ -8,7 +8,8 @@
       "Bash(node_modules/.bin/vite build:*)",
       "Bash(python -c \"import ast; ast.parse\\(open\\(''analytics/views.py''\\).read\\(\\)\\); print\\(''views.py OK''\\)\")",
       "Bash(python -c \"import ast; ast.parse\\(open\\(''core/urls.py''\\).read\\(\\)\\); print\\(''urls.py OK''\\)\")",
-      "Bash(python -c \"import ast; ast.parse\\(open\\(''analytics/populate_table.py''\\).read\\(\\)\\); print\\(''OK''\\)\")"
+      "Bash(python -c \"import ast; ast.parse\\(open\\(''analytics/populate_table.py''\\).read\\(\\)\\); print\\(''OK''\\)\")",
+      "Bash(python -c \"import ast; ast.parse\\(open\\(''analytics/populate_table.py''\\).read\\(\\)\\); print\\(''Syntax OK''\\)\")"
     ]
   }
 }

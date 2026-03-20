@@ -737,12 +737,18 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
                         actor = random.choice(company_users)
                         int_day = month_start + timedelta(days=random.randint(0, month_days - 1))
                         target_post = random.choice(all_posts)
-                        PostInteraction.objects.create(
+                        historical_dt = timezone.make_aware(
+                            datetime.combine(int_day, time(random.randint(8, 21), random.randint(0, 59), 0))
+                        )
+                        # auto_now_add ignores created_at in create(); must update after insert
+                        pi = PostInteraction.objects.create(
                             user=actor,
                             post=target_post,
                             interaction_type=itype,
                             comment_body="Great insight, thanks!" if itype == "comment" else None,
-                            created_at=timezone.make_aware(datetime.combine(int_day, time(random.randint(8, 21), random.randint(0, 59), 0))),
+                        )
+                        PostInteraction.objects.filter(pk=pi.pk).update(
+                            created_at=historical_dt,
                         )
 
             # Enrollment + completion floor to avoid 0% slices.
