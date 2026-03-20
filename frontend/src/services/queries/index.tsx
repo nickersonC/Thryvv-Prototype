@@ -11,3 +11,5 @@ export { useParticipationTrendsQuery } from "./participationTrends.query";
 export { useBurnoutRiskQuery } from "./burnoutRisk.query";
 export { useSentimentTrendsQuery } from "./sentimentTrends.query";
 export { useCommunityTrendsQuery } from "./communityTrends.query";
+export { useDistributionQuery } from "./distribution.query";
+// To add more

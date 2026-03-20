@@ -19,6 +19,7 @@ const SentimentInsights = () => {
   const {
     burnoutRisk,
     sentimentTrends,
+    distribution 
   } = useSentimentDashboard();
 
   return (
@@ -73,7 +74,13 @@ const SentimentInsights = () => {
             },
             {
               key: "sentiment-distribution",
-              node: <DistributionCard title="Sentiment Distribution" />,
+              node: (
+                <DistributionCard
+                  title="Sentiment Distribution"
+                  metrics={distribution.data ?? []}
+                  loading={distribution.isLoading}
+                />
+              ),
             },
           ],
         },

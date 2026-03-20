@@ -1,9 +1,11 @@
 import {
-    useBurnoutRiskQuery,
-    useSentimentTrendsQuery,
+  useBurnoutRiskQuery,
+  useSentimentTrendsQuery,
+  useDistributionQuery,
 } from "../queries";
 
 export const useSentimentDashboard = () => ({
-    burnoutRisk:      useBurnoutRiskQuery(),
-    sentimentTrends:  useSentimentTrendsQuery(),
+  burnoutRisk: useBurnoutRiskQuery(),
+  sentimentTrends: useSentimentTrendsQuery(),
+  distribution: useDistributionQuery(),
 });

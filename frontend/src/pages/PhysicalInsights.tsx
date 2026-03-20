@@ -12,7 +12,7 @@ import { usePhysicalDashboard } from "../services/hooks/usePhysicalDashboard";
 
 const PhysicalInsights = () => {
   const {
-    
+    distribution,
   } = usePhysicalDashboard();
 
   return (
@@ -66,6 +66,8 @@ const PhysicalInsights = () => {
               key: "physical-distribution",
               node:
                 <DistributionCard
+                  metrics={distribution.data ?? []}
+                  loading={distribution.isLoading}
               />
             },
           ],

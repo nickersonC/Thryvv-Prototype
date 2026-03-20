@@ -1,4 +1,4 @@
-import { fetchBurnoutRiskData } from "../api/burnoutRisk.api";
+import { fetchBurnoutRiskData } from "../api/proportionChart.api";
 import { useIntervalQuery } from "./useIntervalQuery";
 
 export const useBurnoutRiskQuery = () =>
