@@ -560,9 +560,9 @@ class AggregateStatsView(APIView):
         elif granularity == "year":
             prev_start = start - relativedelta(years=1)
             prev_end = end - relativedelta(years=1)
-        else:  # day or fallback
-            prev_start = start - timedelta(days=1)
-            prev_end = end - timedelta(days=1)
+        else:  # week when fallback
+            prev_end = start - timedelta(days=1)
+            prev_start = prev_end - timedelta(days=6)
         return prev_start, prev_end
 
     def get(self, request):
