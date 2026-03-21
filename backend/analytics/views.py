@@ -1343,6 +1343,9 @@ class SentimentTrendsView(APIView):
             try:
                 payload = signing.loads(raw_token, salt='thryvv-company-auth')
                 company_id = payload.get('company_id')
+                return Company.objects.filter(id=company_id).first()
+            except Exception:
+                pass
 class MoodProportionsView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -1572,6 +1575,9 @@ class CommunityTrendsView(APIView):
             try:
                 payload = signing.loads(raw_token, salt='thryvv-company-auth')
                 company_id = payload.get('company_id')
+                return Company.objects.filter(id=company_id).first()
+            except Exception:
+                pass
     def _parse_date(self, value):
         return datetime.strptime(value, "%Y-%m-%d").date()
 

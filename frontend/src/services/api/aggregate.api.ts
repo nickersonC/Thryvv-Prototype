@@ -94,6 +94,9 @@ export const fetchAvgSteps = (range: TimeInterval): Promise<AggregateData> =>
 export const fetchTotalSteps = (range: TimeInterval): Promise<AggregateData> =>
   fetchAggregateMetric(range, "total_steps", "Total Steps");
 
+export const fetchStepsScore = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "steps_count", "Steps Count");
+
 const mockAggregateMetric = (
   title: string,
   value = 0,
