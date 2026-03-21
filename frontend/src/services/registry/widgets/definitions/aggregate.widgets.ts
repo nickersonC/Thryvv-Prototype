@@ -83,7 +83,7 @@ export const avgEnergyStatWidget = statWidget(
   "Average Energy Level",
   ["avgEnergy"],
   fetchAvgEnergy,
-  { unit: "" },
+  { unit: "/10" },
 );
 
 export const avgSleepStatWidget = statWidget(
@@ -91,7 +91,7 @@ export const avgSleepStatWidget = statWidget(
   "Average Sleep Quality",
   ["avgSleep"],
   fetchAvgSleep,
-  { unit: "" },
+  { unit: " hrs" },
 );
 
 export const communityVisitorsStatWidget = statWidget(
@@ -176,7 +176,7 @@ export const courseEnrollmentRateStatWidget = statWidget(
   "Course Enrollment Rate",
   ["course_enrollment_rate"],
   fetchCourseEnrollmentRate,
-  { unit: "" },
+  { unit: "%" },
 );
 
 export const avgCourseProgressStatWidget = statWidget(
