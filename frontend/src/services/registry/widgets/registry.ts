@@ -22,6 +22,15 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
   "enrollment-rate-stat": widgetDefinitions.enrollmentRateStatWidget,
   "avg-completion-time-stat": widgetDefinitions.avgCompletionTimeStatWidget,
   "best-course-stat": widgetDefinitions.bestCourseStatWidget,
+  "avg-steps-stat": widgetDefinitions.avgStepsStatWidget,
+  "steps-log-rate-stat": widgetDefinitions.stepsLogRateStatWidget,
+  "avg-calories-stat": widgetDefinitions.avgCaloriesStatWidget,
+  "course-enrollment-rate-stat":
+    widgetDefinitions.courseEnrollmentRateStatWidget,
+  "avg-course-progress-stat": widgetDefinitions.avgCourseProgressStatWidget,
+  "avg-course-completion-days-stat":
+    widgetDefinitions.avgCourseCompletionDaysStatWidget,
+  "bps-score-stat": widgetDefinitions.bpsScoreStatWidget,
   "participation-line-chart": widgetDefinitions.participationLineChartWidget,
   "sentiment-trends-line-chart": widgetDefinitions.sentimentTrendsLineChartWidget,
   "community-trends-line-chart":

@@ -1,21 +1,28 @@
 import { statWidget } from "../factories";
 import {
   fetchActiveUsers,
+  fetchAvgCourseCompletionDays,
+  fetchAvgCourseProgress,
+  fetchAvgCalories,
   fetchAvgEnergy,
   fetchAvgSleep,
+  fetchAvgSteps,
   fetchAvgWellness,
+  fetchBPSScore,
+  fetchBestPerformingCourse,
+  fetchAverageCompletionTime,
   fetchCommunityEngagement,
   fetchCommunityPosters,
   fetchCommunityTotalPosts,
   fetchCommunityVisitors,
   fetchCourseCompletionScore,
+  fetchCourseEnrollmentRate,
   fetchEngagementScore,
   fetchEnrollmentRate,
-  fetchAverageCompletionTime,
-  fetchBestPerformingCourse,
   fetchMoodScore,
-  fetchStepsScore,
+  fetchStepsLogRate,
   fetchTrackerLogRate,
+  fetchTotalSteps,
 } from "../../../api/aggregate.api";
 
 export const engagementStatWidget = statWidget(
@@ -59,7 +66,7 @@ export const totalStepsStatWidget = statWidget(
   "total-steps-stat",
   "Total Steps",
   ["stepsScore"],
-  fetchStepsScore,
+  fetchTotalSteps,
   { unit: "" },
 );
 
@@ -68,7 +75,7 @@ export const avgWellnessStatWidget = statWidget(
   "Average Wellness Level",
   ["avgWellness"],
   fetchAvgWellness,
-  { unit: "" },
+  { unit: "/100" },
 );
 
 export const avgEnergyStatWidget = statWidget(
@@ -76,7 +83,7 @@ export const avgEnergyStatWidget = statWidget(
   "Average Energy Level",
   ["avgEnergy"],
   fetchAvgEnergy,
-  { unit: "" },
+  { unit: "/10" },
 );
 
 export const avgSleepStatWidget = statWidget(
@@ -84,7 +91,7 @@ export const avgSleepStatWidget = statWidget(
   "Average Sleep Quality",
   ["avgSleep"],
   fetchAvgSleep,
-  { unit: "" },
+  { unit: " hrs" },
 );
 
 export const communityVisitorsStatWidget = statWidget(
@@ -129,7 +136,7 @@ export const avgCompletionTimeStatWidget = statWidget(
   "Average Completion Time",
   ["averageCompletionTime"],
   fetchAverageCompletionTime,
-  { unit: "" },
+  { unit: " days" },
 );
 
 export const bestCourseStatWidget = statWidget(
@@ -138,4 +145,60 @@ export const bestCourseStatWidget = statWidget(
   ["bestPerformingCourse"],
   fetchBestPerformingCourse,
   { unit: "" },
+);
+
+export const avgStepsStatWidget = statWidget(
+  "avg-steps-stat",
+  "Average Steps",
+  ["avg_steps"],
+  fetchAvgSteps,
+  { unit: "" },
+);
+
+export const stepsLogRateStatWidget = statWidget(
+  "steps-log-rate-stat",
+  "Steps Log Rate",
+  ["steps_log_rate"],
+  fetchStepsLogRate,
+  { unit: "" },
+);
+
+export const avgCaloriesStatWidget = statWidget(
+  "avg-calories-stat",
+  "Average Calories Burned",
+  ["avg_calories"],
+  fetchAvgCalories,
+  { unit: " kCal" },
+);
+
+export const courseEnrollmentRateStatWidget = statWidget(
+  "course-enrollment-rate-stat",
+  "Course Enrollment Rate",
+  ["course_enrollment_rate"],
+  fetchCourseEnrollmentRate,
+  { unit: "%" },
+);
+
+export const avgCourseProgressStatWidget = statWidget(
+  "avg-course-progress-stat",
+  "Average Course Progress",
+  ["avg_course_progress"],
+  fetchAvgCourseProgress,
+  { unit: "%" },
+);
+
+export const avgCourseCompletionDaysStatWidget = statWidget(
+  "avg-course-completion-days-stat",
+  "Average Course Completion Days",
+  ["avg_course_completion_days"],
+  fetchAvgCourseCompletionDays,
+  { unit: " days" },
+);
+
+export const bpsScoreStatWidget = statWidget(
+  "bps-score-stat",
+  "Burnout Prevention Score",
+  ["bpsScore"],
+  fetchBPSScore,
+  { unit: "/100" },
 );

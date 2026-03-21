@@ -112,9 +112,13 @@ export const fetchEnrollmentRate = async (
 ): Promise<AggregateData> => mockAggregateMetric("Enrollment Rate", 0, 0);
 
 export const fetchAverageCompletionTime = async (
-  _range: TimeInterval,
+  range: TimeInterval,
 ): Promise<AggregateData> =>
-  mockAggregateMetric("Average Completion Time", 0, 0);
+  fetchAggregateMetric(
+    range,
+    "avg_course_completion_days",
+    "Average Completion Time",
+  );
 
 export const fetchBestPerformingCourse = async (
   _range: TimeInterval,
