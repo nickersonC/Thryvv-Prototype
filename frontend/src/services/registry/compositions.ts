@@ -10,21 +10,51 @@ export const overviewComposition: DashboardComposition = {
       key: "stats",
       className: "stats-grid",
       widgets: [
-        "engagement-stat",
-        "mood-stat",
-        "active-users-stat",
-        "course-completion-stat",
+        {
+          widgetId: "engagement-stat",
+          key: "overview-engagement",
+        },
+        {
+          widgetId: "avg-wellness-stat",
+          key: "overall-wellness",
+        },
+        {
+          widgetId: "active-users-stat",
+          key: "overview-active-users",
+        },
+        {
+          widgetId: "course-completion-stat",
+          key: "overview-course-completion",
+        },
       ],
     },
     {
       key: "charts",
       className: "charts-grid",
-      widgets: ["participation-line-chart", "topic-interest-pie-chart"],
+      widgets: [
+        {
+          widgetId: "participation-line-chart",
+          key: "overview-participation-chart",
+        },
+        {
+          widgetId: "topic-interest-pie-chart",
+          key: "overview-topic-interest",
+        },
+      ],
     },
     {
       key: "bottom",
       className: "keyword-burnout-grid",
-      widgets: ["trending-keywords", "burnout-risk-proportion"],
+      widgets: [
+        {
+          widgetId: "trending-keywords",
+          key: "overview-trending-keywords",
+        },
+        {
+          widgetId: "burnout-risk-proportion",
+          key: "overview-burnout-risk",
+        },
+      ],
     },
   ],
 };
@@ -44,20 +74,16 @@ export const physicalInsightsComposition: DashboardComposition = {
           key: "physical-log-rate",
         },
         {
-          widgetId: "total-steps-stat",
+          widgetId: "avg-steps-stat",
           key: "physical-total-steps",
         },
         {
           widgetId: "total-steps-stat",
           key: "physical-average-steps",
-          props: { title: "Average Steps" },
         },
         {
-          widgetId: "avg-wellness-stat",
-          key: "physical-average-water",
-          props: {
-            title: "Average Water Intake",
-          },
+          widgetId: "avg-calories-stat",
+          key: "physical-average-calories",
         },
       ],
     },
@@ -65,7 +91,12 @@ export const physicalInsightsComposition: DashboardComposition = {
       key: "charts",
       className: "full-width-grid",
       style: { gridAutoRows: "600px" },
-      widgets: ["distribution"],
+      widgets: [
+        {
+          widgetId: "distribution",
+          key: "physical-distribution",
+        },
+      ],
     },
   ],
 };
@@ -84,9 +115,18 @@ export const sentimentInsightsComposition: DashboardComposition = {
           widgetId: "tracker-log-rate-stat",
           key: "sentiment-log-rate",
         },
-        "avg-wellness-stat",
-        "avg-energy-stat",
-        "avg-sleep-stat",
+        {
+          widgetId: "avg-wellness-stat",
+          key: "sentiment-wellness",
+        },
+        {
+          widgetId: "avg-energy-stat",
+          key: "sentiment-energy",
+        },
+        {
+          widgetId: "avg-sleep-stat",
+          key: "sentiment-sleep",
+        },
       ],
     },
     {
@@ -95,10 +135,12 @@ export const sentimentInsightsComposition: DashboardComposition = {
       widgets: [
         {
           widgetId: "participation-line-chart",
+          key: "sentiment-participation-chart",
           props: { title: "Sentiment Trends" },
         },
         {
           widgetId: "distribution",
+          key: "sentiment-distribution",
           props: { title: "Sentiment Distribution" },
         },
       ],
@@ -106,7 +148,16 @@ export const sentimentInsightsComposition: DashboardComposition = {
     {
       key: "bottom",
       className: "keyword-burnout-grid",
-      widgets: ["mood-proportion", "burnout-risk-proportion"],
+      widgets: [
+        {
+          widgetId: "mood-proportion",
+          key: "sentiment-mood",
+        },
+        {
+          widgetId: "burnout-risk-proportion",
+          key: "sentiment-burnout",
+        },
+      ],
     },
   ],
 };
@@ -117,21 +168,51 @@ export const communityInsightsComposition: DashboardComposition = {
       key: "stats",
       className: "stats-grid",
       widgets: [
-        "community-visitors-stat",
-        "community-engagement-stat",
-        "community-posters-stat",
-        "community-total-posts-stat",
+        {
+          widgetId: "community-visitors-stat",
+          key: "community-visitors",
+        },
+        {
+          widgetId: "community-engagement-stat",
+          key: "community-engagement",
+        },
+        {
+          widgetId: "community-posters-stat",
+          key: "community-posters",
+        },
+        {
+          widgetId: "community-total-posts-stat",
+          key: "community-total-posts",
+        },
       ],
     },
     {
       key: "charts",
       className: "charts-grid",
-      widgets: ["community-trends-line-chart", "total-posting-line-chart"],
+      widgets: [
+        {
+          widgetId: "community-trends-line-chart",
+          key: "community-trends-chart",
+        },
+        {
+          widgetId: "total-posting-line-chart",
+          key: "community-posting-chart",
+        },
+      ],
     },
     {
       key: "bottom",
       className: "keyword-burnout-grid",
-      widgets: ["trending-keywords", "topic-interest-pie-chart"],
+      widgets: [
+        {
+          widgetId: "trending-keywords",
+          key: "community-trending-keywords",
+        },
+        {
+          widgetId: "topic-interest-pie-chart",
+          key: "community-topic-interest",
+        },
+      ],
     },
   ],
 };
@@ -142,14 +223,23 @@ export const courseInsightsComposition: DashboardComposition = {
       key: "stats",
       className: "stats-grid",
       widgets: [
-        "enrollment-rate-stat",
+        {
+          widgetId: "course-enrollment-rate-stat",
+          key: "course-enrollment-rate",
+        },
         {
           widgetId: "course-completion-stat",
           key: "course-completion-rate",
           props: { title: "Completion Rate" },
         },
-        "avg-completion-time-stat",
-        "best-course-stat",
+        {
+          widgetId: "avg-completion-time-stat",
+          key: "course-avg-completion-time",
+        },
+        {
+          widgetId: "avg-course-progress-stat",
+          key: "course-avg-progress",
+        },
       ],
     },
     {
@@ -161,14 +251,22 @@ export const courseInsightsComposition: DashboardComposition = {
           key: "trending-courses",
           props: { title: "Trending Courses" },
         },
-        "course-rankings",
+        {
+          widgetId: "course-rankings",
+          key: "course-rankings",
+        },
       ],
     },
     {
       key: "charts",
       className: "full-width-grid",
       style: { gridAutoRows: "600px" },
-      widgets: ["course-completion-distribution"],
+      widgets: [
+        {
+          widgetId: "course-completion-distribution",
+          key: "course-completion-dist",
+        },
+      ],
     },
   ],
 };
