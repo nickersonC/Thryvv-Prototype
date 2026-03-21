@@ -32,6 +32,7 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     widgetDefinitions.avgCourseCompletionDaysStatWidget,
   "bps-score-stat": widgetDefinitions.bpsScoreStatWidget,
   "participation-line-chart": widgetDefinitions.participationLineChartWidget,
+  "sentiment-trends-line-chart": widgetDefinitions.sentimentTrendsLineChartWidget,
   "community-trends-line-chart":
     widgetDefinitions.communityTrendsLineChartWidget,
   "total-posting-line-chart": widgetDefinitions.totalPostingLineChartWidget,
