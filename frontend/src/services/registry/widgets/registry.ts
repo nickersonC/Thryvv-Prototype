@@ -1,11 +1,11 @@
-import { WidgetDefinition } from "../../../types/widget";
+import { WidgetDefinition, WidgetId } from "../../../types/widget";
 import * as widgetDefinitions from "./definitions";
 
 /**
  * Global widget registry
  * Maps widget IDs to their definitions for lookup and composition
  */
-export const widgetRegistry: Record<string, WidgetDefinition> = {
+export const widgetRegistry: Record<WidgetId, WidgetDefinition> = {
   "engagement-stat": widgetDefinitions.engagementStatWidget,
   "mood-stat": widgetDefinitions.moodStatWidget,
   "active-users-stat": widgetDefinitions.activeUsersStatWidget,
@@ -32,7 +32,8 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
     widgetDefinitions.avgCourseCompletionDaysStatWidget,
   "bps-score-stat": widgetDefinitions.bpsScoreStatWidget,
   "participation-line-chart": widgetDefinitions.participationLineChartWidget,
-  "sentiment-trends-line-chart": widgetDefinitions.sentimentTrendsLineChartWidget,
+  "sentiment-trends-line-chart":
+    widgetDefinitions.sentimentTrendsLineChartWidget,
   "community-trends-line-chart":
     widgetDefinitions.communityTrendsLineChartWidget,
   "total-posting-line-chart": widgetDefinitions.totalPostingLineChartWidget,
@@ -49,7 +50,7 @@ export const widgetRegistry: Record<string, WidgetDefinition> = {
 /**
  * Resolves a widget ID to its definition, or throws if not found
  */
-export const getWidget = (widgetId: string): WidgetDefinition => {
+export const getWidget = (widgetId: WidgetId): WidgetDefinition => {
   const widget = widgetRegistry[widgetId];
   if (!widget) {
     throw new Error(

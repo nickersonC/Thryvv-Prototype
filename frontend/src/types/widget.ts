@@ -1,6 +1,9 @@
 import { ComponentType, CSSProperties } from "react";
 import { UseQueryResult } from "@tanstack/react-query";
 import { TimeInterval } from "./timeInterval";
+import type { WidgetId } from "./widgetIds";
+
+export type { WidgetId } from "./widgetIds";
 
 export interface WidgetQuerySpec<TData = unknown> {
   queryKey: readonly unknown[];
@@ -9,18 +12,18 @@ export interface WidgetQuerySpec<TData = unknown> {
 }
 
 export interface WidgetInstance {
-  widgetId: string;
+  widgetId: WidgetId;
   key?: string;
   props?: Record<string, any>;
 }
 
 export interface NormalizedWidgetInstance {
-  widgetId: string;
+  widgetId: WidgetId;
   key: string;
   props: Record<string, any>;
 }
 
-export type CompositionWidget = string | WidgetInstance;
+export type CompositionWidget = WidgetId | WidgetInstance;
 
 export interface WidgetPropsResolverContext {
   instance: NormalizedWidgetInstance;
@@ -43,7 +46,7 @@ export interface WidgetDefinition {
 /** Resolved widget ready to render with all props */
 export interface ResolvedWidget {
   key: string;
-  widgetId: string;
+  widgetId: WidgetId;
   component: ComponentType<any>;
   props: Record<string, any>;
   layout?: WidgetDefinition["layout"];
