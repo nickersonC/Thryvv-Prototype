@@ -83,6 +83,7 @@ class AggregateStatsView(APIView):
 
     SUPPORTED_METRICS = {
         "engagement_score",
+        "overall_mood",
         "active_users",
         "tracker_log_rate",
         "avg_wellness",
@@ -92,6 +93,7 @@ class AggregateStatsView(APIView):
         "community_engagement",
         "community_posters",
         "community_total_posts",
+        "steps_count",
         "steps_log_rate",
         "total_steps",
         "avg_steps",
@@ -374,6 +376,34 @@ class AggregateStatsView(APIView):
         )
         return result["avg"]
 
+    def _steps_count(self, company, start: date, end: date):
+        """
+        Alias for average steps count. Maps steps_count metric to _avg_steps.
+        """
+        return self._avg_steps(company, start, end)
+
+    def _overall_mood(self, company, start: date, end: date):
+        """
+        Average mood score from BaselineCheckIn (stress level inverted as a mood proxy: 10 - stress_level).
+        Returns 0-10 scale.
+        """
+        filters = {
+            "checkin_timestamp__date__gte": start,
+            "checkin_timestamp__date__lte": end,
+            "stress_level__isnull": False,
+        }
+        if company:
+            filters["user__company"] = company
+
+        result = BaselineCheckIn.objects.filter(**filters).aggregate(
+            avg_stress=Avg("stress_level")
+        )
+        avg_stress = result["avg_stress"]
+        if avg_stress is None:
+            return None
+        # Invert stress to mood: higher stress = lower mood; scale to 0-10
+        return round(10 - avg_stress, 2)
+
     def _steps_log_rate(self, company, start: date, end: date):
         """
         % of active users who logged at least one PhysicalActivityMetric in the window.
@@ -518,6 +548,7 @@ class AggregateStatsView(APIView):
 
     METRIC_DISPATCH = {
         "engagement_score": _engagement_score,
+        "overall_mood": _overall_mood,
         "active_users": _active_users,
         "tracker_log_rate": _tracker_log_rate,
         "avg_wellness": _avg_wellness,
@@ -527,6 +558,7 @@ class AggregateStatsView(APIView):
         "community_engagement": _community_engagement,
         "community_posters": _community_posters,
         "community_total_posts": _community_total_posts,
+        "steps_count": _steps_count,
         "steps_log_rate": _steps_log_rate,
         "total_steps": _total_steps,
         "avg_steps": _avg_steps,
@@ -1349,6 +1381,8 @@ class SentimentTrendsView(APIView):
 class MoodProportionsView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+
+    ANONYMITY_THRESHOLD = 20
 
     def _resolve_company(self, request):
         auth_header = request.headers.get("Authorization", "")
