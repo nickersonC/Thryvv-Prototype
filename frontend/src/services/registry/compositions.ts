@@ -94,8 +94,8 @@ export const sentimentInsightsComposition: DashboardComposition = {
       className: "charts-grid",
       widgets: [
         {
-          widgetId: "participation-line-chart",
-          props: { title: "Sentiment Trends" },
+          widgetId: "sentiment-trends-line-chart",
+          key: "sentiment-trends",
         },
         {
           widgetId: "distribution",
