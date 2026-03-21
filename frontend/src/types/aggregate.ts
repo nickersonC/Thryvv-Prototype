@@ -14,6 +14,10 @@ export type AggregateMetricKey =
   | "active_users"
   | "course_completion"
   | "steps_count"
+  | "avg_steps"
+  | "total_steps"
+  | "steps_log_rate"
+  | "avg_calories"
   | "tracker_log_rate"
   | "avg_wellness"
   | "avg_energy"
@@ -21,4 +25,7 @@ export type AggregateMetricKey =
   | "community_visitors"
   | "community_engagement"
   | "community_posters"
-  | "community_total_posts";
+  | "community_total_posts"
+  | "course_enrollment_rate"
+  | "avg_course_progress"
+  | "avg_course_completion_days";
