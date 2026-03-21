@@ -42,7 +42,10 @@ export default function AggregateStatsCard({
       shadow="xs"
     >
       <Group align="flex-start" gap="md" mb="md">
-        <div className="aggregate-stats-icon" style={{ background: iconBgColour }}>
+        <div
+          className="aggregate-stats-icon"
+          style={{ background: iconBgColour }}
+        >
           <img src={ICONS[icon as IconName]} alt={icon} />
         </div>
 
@@ -81,7 +84,11 @@ export default function AggregateStatsCard({
                   alt={isPositive ? "Increase" : "Decrease"}
                   className="aggregate-stats-arrow"
                 />
-                <Text fw={600} className="aggregate-stats-change" style={{ color: changeColor }}>
+                <Text
+                  fw={600}
+                  className="aggregate-stats-change"
+                  style={{ color: changeColor }}
+                >
                   {isPositive ? "+" : ""}
                   {change}%
                 </Text>
@@ -89,7 +96,6 @@ export default function AggregateStatsCard({
             );
           })()
         ) : (
-
           <Text c="dimmed" size="sm">
             No comparison data
           </Text>
@@ -98,7 +104,14 @@ export default function AggregateStatsCard({
 
       <button className="aggregate-stats-link">
         <span>View insights</span>
-        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#6b7280" strokeWidth="2.2">
+        <svg
+          width="16"
+          height="16"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="#6b7280"
+          strokeWidth="2.2"
+        >
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
         </svg>
       </button>
