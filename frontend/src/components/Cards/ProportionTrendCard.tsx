@@ -40,7 +40,6 @@ type ProportionCardProps = {
   segments?: ProportionSegment[];
   loading?: boolean;
   alertText?: string;
-  tooltipLabelMap?: Record<ProportionSeriesKey, string>;
 };
 
 const CustomTooltip = ({
@@ -87,8 +86,13 @@ export default function ProportionTrendCard({
   segments = [],
   loading = false,
   alertText = "⚠ High risk peaked Jun–Aug",
-  tooltipLabelMap = { low: "Low", moderate: "Moderate", high: "High" },
 }: ProportionTrendCardProps) {
+  const tooltipLabelMap: Record<ProportionSeriesKey, string> = {
+    low: "Low",
+    moderate: "Moderate",
+    high: "High",
+    ...Object.fromEntries(segments.map(item => [item.key, item.label])),
+  };
   return (
     <Card
       withBorder

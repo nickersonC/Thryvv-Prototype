@@ -26,5 +26,5 @@ export const courseCompletionDistributionWidget = proportionTrendWidget(
   "Course Completion Distribution",
   ["courseCompletionDistribution"],
   fetchCourseCompletionProportionData,
-  {},
+  { subtitle: "Overall course completion percentages based on period course was started"},
 );
