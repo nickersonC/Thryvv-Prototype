@@ -93,7 +93,7 @@ export const physicalInsightsComposition: DashboardComposition = {
       style: { gridAutoRows: "600px" },
       widgets: [
         {
-          widgetId: "distribution",
+          widgetId: "physical-distribution",
           key: "physical-distribution",
         },
       ],
@@ -139,7 +139,7 @@ export const sentimentInsightsComposition: DashboardComposition = {
           props: { title: "Sentiment Trends" },
         },
         {
-          widgetId: "distribution",
+          widgetId: "sentiment-distribution",
           key: "sentiment-distribution",
           props: { title: "Sentiment Distribution" },
         },

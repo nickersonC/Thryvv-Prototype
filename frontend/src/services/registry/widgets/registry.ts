@@ -44,7 +44,8 @@ export const widgetRegistry: Record<WidgetId, WidgetDefinition> = {
   "mood-proportion": widgetDefinitions.moodProportionWidget,
   "course-completion-distribution":
     widgetDefinitions.courseCompletionDistributionWidget,
-  distribution: widgetDefinitions.distributionWidget,
+  "physical-distribution": widgetDefinitions.physicalDistributionWidget,
+  "sentiment-distribution": widgetDefinitions.sentimentDistributionWidget,
 };
 
 /**
