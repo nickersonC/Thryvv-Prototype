@@ -1568,6 +1568,8 @@ class MoodProportionsView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
+    ANONYMITY_THRESHOLD = 20
+
     def _resolve_company(self, request):
         auth_header = request.headers.get("Authorization", "")
         if auth_header.startswith("Token "):
@@ -1651,34 +1653,44 @@ class MoodProportionsView(APIView):
 
             if period not in buckets:
                 continue
-
+        
             segment = CATEGORY_MAP.get(category)
             if not segment:
                 continue
-
+            
             buckets[period][segment] += r["total"]
 
         chart_data = []
+        hidden_periods = 0
 
         for p in periods:
             values = buckets[p]
-            total = sum(values.values()) or 1
+            total_entries = sum(values.values())
 
-            chart_data.append({
-                "month": p.strftime("%b %Y" if granularity == "year" else "%d %b"),
-                "low": round(values["low"] / total * 100),
-                "moderate": round(values["moderate"] / total * 100),
-                "high": round(values["high"] / total * 100),
-                "sort_key": p
-            })
+            if total_entries < self.ANONYMITY_THRESHOLD:
+                hidden_periods += 1
+                chart_data.append({
+                    "month": p.strftime("%b %Y" if granularity == "year" else "%d %b"),
+                    "low": 0,
+                    "moderate": 0,
+                    "high": 0,
+                    "sort_key": p
+                })
+            else:
+                chart_data.append({
+                    "month": p.strftime("%b %Y" if granularity == "year" else "%d %b"),
+                    "low": round(values["low"] / total_entries * 100),
+                    "moderate": round(values["moderate"] / total_entries * 100),
+                    "high": round(values["high"] / total_entries * 100),
+                    "sort_key": p
+                })
 
         chart_data.sort(key=lambda x: x["sort_key"])
 
         for item in chart_data:
             item.pop("sort_key")
 
-        peak_high = max((item['high'] for item in chart_data), default=0)
-        alert_text = 'Negative mood spiked above 30%' if peak_high > 30 else None
+        alert_text = f'{hidden_periods} period(s) hidden - fewer than 20 entries' if hidden_periods > 0 else None
 
         return Response({
             "chart_data": chart_data,
