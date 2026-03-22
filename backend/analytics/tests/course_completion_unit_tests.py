@@ -38,9 +38,6 @@ def create_token_for_company(company):
     )
 
 def create_enrollment(user, progress, dt):
-    """
-    Ensures datetime is timezone-aware + fixes auto_now_add
-    """
     if timezone.is_naive(dt):
         dt = timezone.make_aware(dt)
 
@@ -52,6 +49,7 @@ def create_enrollment(user, progress, dt):
     UserCourseEnrollment.objects.filter(id=e.id).update(enrolled_at=dt)
     e.refresh_from_db()
     return e
+
 
 def get_day(chart, label):
     return next(d for d in chart if d["month"] == label)
@@ -180,7 +178,7 @@ class CourseCompletionProportionsViewTests(TestCase):
         create_enrollment(self.user, 50, datetime(2026, 1, 31))
 
         resp = self.api_get(
-            {"start": "2026-01-01", "end": "2026-02-01"},
+            {"start": "2026-01-01", "end": "2026-01-31"},
             self.user
         )
 
@@ -191,6 +189,37 @@ class CourseCompletionProportionsViewTests(TestCase):
 
         self.assertEqual(sum(day_start[k] for k in ["low","moderate","high"]), 100)
         self.assertEqual(sum(day_end[k] for k in ["low","moderate","high"]), 100)
+
+    def test_enrollment_on_start_minus_one_and_end_plus_one_dates(self):
+        create_enrollment(self.user, 20, datetime(2025, 12, 31))
+        create_enrollment(self.user, 50, datetime(2026, 2, 1))
+
+        resp = self.api_get(
+            {"start": "2026-01-01", "end": "2026-01-31"},
+            self.user
+        )
+
+        chart = resp.data["chart_data"]
+
+        total_counts = sum(sum(d[k] for k in ["low", "moderate", "high"]) for d in chart)
+        self.assertEqual(total_counts, 0)
+
+    def test_enrollment_on_start_plus_one_and_end_minus_one_dates(self):
+        create_enrollment(self.user, 20, datetime(2026, 1, 2))
+        create_enrollment(self.user, 50, datetime(2026, 1, 30))
+
+        resp = self.api_get(
+            {"start": "2026-01-01", "end": "2026-01-31"},
+            self.user
+        )
+
+        chart = resp.data["chart_data"]
+
+        first_day = get_day(chart, "02 Jan")
+        second_day = get_day(chart, "30 Jan")
+
+        self.assertEqual(sum(first_day[k] for k in ["low","moderate","high"]), 100)
+        self.assertEqual(sum(second_day[k] for k in ["low","moderate","high"]), 100)
 
     def test_granularity_year(self):
         create_enrollment(self.user, 20, datetime(2026, 1, 10))
