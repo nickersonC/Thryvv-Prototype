@@ -42,8 +42,8 @@ def auth_header(company):
     )
     return f"Token {token}"
 
-def dt(y, m, d):
-    return timezone.make_aware(datetime(y, m, d, 10, 0))
+def dt(year, month, day):
+    return timezone.make_aware(datetime(year, month, day, 10, 0))
 
 def api_get(params, company=None):
     factory = RequestFactory()
@@ -61,7 +61,6 @@ class TopicInterestViewTests(TestCase):
     def setUp(self):
         self.company = make_company()
         self.user = make_user(self.company)
-
 
     def test_missing_dates_returns_400(self):
         resp = api_get({})
@@ -100,6 +99,33 @@ class TopicInterestViewTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data[0]["name"], "Mental Health")
         self.assertEqual(resp.data[0]["value"], 1)
+
+    def test_multiple_topics_in_same_period(self):
+        topic1 = ContentTopic.objects.create(name="Stress")
+        topic2 = ContentTopic.objects.create(name="Sleep")
+
+        CommunityPost.objects.create(
+            user=self.user,
+            topic=topic1,
+            title="Post 1",
+            body="b",
+            post_type="text",
+        )
+        CommunityPost.objects.create(
+            user=self.user,
+            topic=topic2,
+            title="Post 2",
+            body="b",
+            post_type="text",
+        )
+
+        CommunityPost.objects.update(created_at=dt(2026, 1, 15))
+
+        resp = api_get({"start": "2026-01-01", "end": "2026-01-31"}, self.company)
+        result = {item["name"]: item["value"] for item in resp.data}
+
+        self.assertEqual(result["Stress"], 1)
+        self.assertEqual(result["Sleep"], 1)
 
     def test_combines_same_topic_across_models(self):
         topic = ContentTopic.objects.create(name="Stress")
@@ -175,6 +201,81 @@ class TopicInterestViewTests(TestCase):
         }, self.company)
 
         self.assertEqual(resp.data, [])
+
+    # Boundary testing
+    def test_topics_on_start_and_end_boundaries_included(self):
+        topic = ContentTopic.objects.create(name="Fitness")
+        post_start = CommunityPost.objects.create(
+            user=self.user,
+            topic=topic,
+            title="Start Day",
+            body="b",
+            post_type="text",
+        )
+        post_end = CommunityPost.objects.create(
+            user=self.user,
+            topic=topic,
+            title="End Day",
+            body="b",
+            post_type="text",
+        )
+
+        CommunityPost.objects.filter(pk=post_start.pk).update(created_at=dt(2026, 1, 1))
+        CommunityPost.objects.filter(pk=post_end.pk).update(created_at=dt(2026, 1, 31))
+
+        resp = api_get({"start": "2026-01-01", "end": "2026-02-01"}, self.company) # Time slicer would send inclusive start - exclusive end
+        result = {item["name"]: item["value"] for item in resp.data}
+
+        self.assertEqual(result["Fitness"], 2)
+
+    def test_topics_on_start_minus_one_and_end_boundaries_plus_one_excluded(self):
+        topic = ContentTopic.objects.create(name="Fitness")
+        post_start = CommunityPost.objects.create(
+            user=self.user,
+            topic=topic,
+            title="Start Day",
+            body="b",
+            post_type="text",
+        )
+        post_end = CommunityPost.objects.create(
+            user=self.user,
+            topic=topic,
+            title="End Day",
+            body="b",
+            post_type="text",
+        )
+
+        CommunityPost.objects.filter(pk=post_start.pk).update(created_at=dt(2025, 12, 31))
+        CommunityPost.objects.filter(pk=post_end.pk).update(created_at=dt(2026, 2, 1))
+
+        resp = api_get({"start": "2026-01-01", "end": "2026-02-01"}, self.company) # Time slicer would send inclusive start - exclusive end
+
+        self.assertEqual(resp.data, [])
+
+    def test_topics_on_start_plus_one_and_end_boundaries_minus_one_included(self):
+        topic = ContentTopic.objects.create(name="Fitness")
+        post_start = CommunityPost.objects.create(
+            user=self.user,
+            topic=topic,
+            title="Start Day",
+            body="b",
+            post_type="text",
+        )
+        post_end = CommunityPost.objects.create(
+            user=self.user,
+            topic=topic,
+            title="End Day",
+            body="b",
+            post_type="text",
+        )
+
+        CommunityPost.objects.filter(pk=post_start.pk).update(created_at=dt(2026, 1, 2))
+        CommunityPost.objects.filter(pk=post_end.pk).update(created_at=dt(2026, 1, 30))
+
+        resp = api_get({"start": "2026-01-01", "end": "2026-02-01"}, self.company) # Time slicer would send inclusive start - exclusive end
+        result = {item["name"]: item["value"] for item in resp.data}
+
+        self.assertEqual(result["Fitness"], 2)
 
     def test_only_counts_users_from_same_company(self):
         other_company = make_company("Other")
