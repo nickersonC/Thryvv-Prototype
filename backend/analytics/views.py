@@ -2207,6 +2207,41 @@ class PhysicalDistributionView(APIView):
         ]
 
     @staticmethod
+    def _build_dynamic_calorie_bins(values):
+        """Build dataset-aware calorie bins so high-value datasets stay readable."""
+        bucket_count = 8
+        if not values:
+            edges = [0, 100, 200, 300, 400, 500, 600, 700, 800]
+            labels = [
+                "0-100",
+                "100-200",
+                "200-300",
+                "300-400",
+                "400-500",
+                "500-600",
+                "600-700",
+                "700+",
+            ]
+            return edges, labels
+
+        max_value = max(values)
+        upper_bound = max(max_value, 700)
+
+        # Round bucket step to the nearest 50 for cleaner axis labels.
+        step = max(50, (upper_bound + bucket_count - 1) // bucket_count)
+        step = ((step + 49) // 50) * 50
+
+        edges = [i * step for i in range(bucket_count + 1)]
+        labels = []
+        for i in range(bucket_count):
+            if i == bucket_count - 1:
+                labels.append(f"{edges[i]}+")
+            else:
+                labels.append(f"{edges[i]}-{edges[i + 1]}")
+
+        return edges, labels
+
+    @staticmethod
     def _build_metric(
         key,
         label,
@@ -2277,6 +2312,7 @@ class PhysicalDistributionView(APIView):
             int(v)
             for v in qs.exclude(calories_burned__isnull=True).values_list("calories_burned", flat=True)
         ]
+        calorie_edges, calorie_labels = self._build_dynamic_calorie_bins(calories_values)
 
         # No water intake field exists in the current data model; keep metric present with empty counts.
         water_values = []
@@ -2331,8 +2367,8 @@ class PhysicalDistributionView(APIView):
                     "kcal",
                     "#ae7244",
                     calories_values,
-                    [0, 100, 200, 300, 400, 500, 600, 700, 10000],
-                    ["0-100", "100-200", "200-300", "300-400", "400-500", "500-600", "600-700", "700+"],
+                    calorie_edges,
+                    calorie_labels,
                     500,
                     "meet 500 kcal goal",
                 ),
