@@ -1,10 +1,21 @@
 import { histogramWidget } from "../factories";
-import { fetchDistributionData } from "../../../api/distribution.api";
+import {
+  fetchPhysicalDistributionData,
+  fetchSentimentDistributionData,
+} from "../../../api/distribution.api";
 
-export const distributionWidget = histogramWidget(
-  "distribution",
+export const physicalDistributionWidget = histogramWidget(
+  "physical-distribution",
   "Activity Distribution",
-  ["distribution"],
-  fetchDistributionData,
+  ["physicalDistribution"],
+  fetchPhysicalDistributionData,
   { subtitle: "Frequency distribution of health metrics across all employees" },
+);
+
+export const sentimentDistributionWidget = histogramWidget(
+  "sentiment-distribution",
+  "Sentiment Distribution",
+  ["sentimentDistribution"],
+  fetchSentimentDistributionData,
+  { subtitle: "Distribution of sleep quality, mood, and energy" },
 );
