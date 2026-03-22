@@ -1,6 +1,5 @@
 import {
   lineChartWidget,
-  trendLineChartWidget,
   pieChartWidget,
   rankedLabelWidget,
 } from "../factories";
@@ -8,17 +7,25 @@ import { fetchPieChartData } from "../../../api/piechart.api";
 import { fetchTrendingKeywordData } from "../../../api/trendingKeyword.api";
 import { fetchParticipationTrendsData } from "../../../api/participationTrends.api";
 import { fetchSentimentTrendsData } from "../../../api/sentimentTrends.api";
-import { fetchCommunityTrendsData } from "../../../api/communityTrends.api";
+import { fetchCommunityTrendsData, fetchCommunityPostTrendsData } from "../../../api/communityTrends.api";
 
 export const participationLineChartWidget = lineChartWidget(
   "participation-line-chart",
   "Participation Trends",
   ["participationTrends"],
   fetchParticipationTrendsData,
-  { subtitle: "Anonymised engagement activity" },
+  {
+    subtitle: "Anonymised engagement activity",
+    dataKeyX: "month",
+    series: [
+      { key: "habitCheckins", label: "Habit Checkins", color: "#79E0C8" },
+      { key: "communityPosts", label: "Community Posts", color: "#8A86E1" },
+      { key: "moodCheckins", label: "Mood Checkins", color: "#E65889" },
+    ],
+  },
 );
 
-export const sentimentTrendsLineChartWidget = trendLineChartWidget(
+export const sentimentTrendsLineChartWidget = lineChartWidget(
   "sentiment-trends-line-chart",
   "Sentiment Trends",
   ["sentimentTrends"],
@@ -33,7 +40,7 @@ export const sentimentTrendsLineChartWidget = trendLineChartWidget(
   },
 );
 
-export const communityTrendsLineChartWidget = trendLineChartWidget(
+export const communityTrendsLineChartWidget = lineChartWidget(
   "community-trends-line-chart",
   "Community Trends",
   ["communityTrends"],
@@ -48,18 +55,18 @@ export const communityTrendsLineChartWidget = trendLineChartWidget(
   },
 );
 
-export const totalPostingLineChartWidget = trendLineChartWidget(
+export const totalPostingLineChartWidget = lineChartWidget(
   "total-posting-line-chart",
-  "Total Posting Distribution",
-  ["communityTrends"],
-  fetchCommunityTrendsData,
+  "Total Posts",
+  ["communityPostTrends"],
+  fetchCommunityPostTrendsData,
   {
-    subtitle: "Post volume trends",
+    subtitle: "Post volume trends over time",
     series: [
-      { key: "views", label: "Views", color: "#79E0C8" },
-      { key: "commentsLikes", label: "Comments / Likes", color: "#8A86E1" },
-      { key: "posts", label: "Posts", color: "#E65889" },
+      { key: "posts", label: "Total Posts", color: "#E65889" },
     ],
+    yAxisFormatter: (value: number) => `${value}`,
+    yAxisDomain: "auto",
   },
 );
 

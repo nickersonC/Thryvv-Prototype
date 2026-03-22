@@ -1995,6 +1995,159 @@ class CommunityTrendsView(APIView):
         })
 
 
+class CommunityPostTrendsView(APIView):
+    """
+    GET /api/community-post-trends/
+
+    Returns time-series raw post counts (not normalized) for the community,
+    grouped by the selected granularity. Perfect for a focused "Total Posts"
+    chart with dynamic y-axis scaling.
+
+    Query parameters
+    ----------------
+    start_date  : YYYY-MM-DD  (required)
+    end_date    : YYYY-MM-DD  (required)
+    granularity : week | month | year  (required)
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def _resolve_company(self, request):
+        auth_header = request.headers.get('Authorization', '')
+        if auth_header.startswith('Token '):
+            raw_token = auth_header.split(' ', 1)[1].strip()
+            try:
+                payload = signing.loads(raw_token, salt='thryvv-company-auth')
+                company_id = payload.get('company_id')
+                return Company.objects.filter(id=company_id).first()
+            except Exception:
+                pass
+        return None
+
+    @staticmethod
+    def _parse_date(value: str, name: str):
+        try:
+            return datetime.strptime(value, '%Y-%m-%d').date()
+        except (ValueError, TypeError):
+            raise ValueError(f"{name} must be YYYY-MM-DD")
+
+    def get(self, request):
+        raw_start = request.query_params.get('start_date') or request.query_params.get('start')
+        raw_end = request.query_params.get('end_date') or request.query_params.get('end')
+        granularity = (request.query_params.get('granularity') or 'month').strip().lower()
+
+        if not raw_start or not raw_end:
+            return Response(
+                {'error': 'start_date and end_date are required'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if granularity not in ('week', 'month', 'year'):
+            return Response(
+                {'error': 'granularity must be one of: week, month, year'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            start_date = self._parse_date(raw_start, 'start_date')
+            end_date = self._parse_date(raw_end, 'end_date')
+        except ValueError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        if start_date > end_date:
+            return Response(
+                {'error': 'start_date must be on or before end_date'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        company = self._resolve_company(request)
+
+        # --- Build period buckets ---
+        period_field = TruncMonth if granularity == 'year' else TruncDay
+
+        def label_for_period(period_date):
+            if granularity == 'year':
+                return period_date.strftime('%b')
+            if granularity == 'week':
+                return period_date.strftime('%a')
+            return period_date.strftime('%d %b')
+
+        def build_periods():
+            periods = []
+            if granularity == 'year':
+                cursor = start_date.replace(day=1)
+                stop = end_date.replace(day=1)
+                while cursor <= stop:
+                    periods.append(cursor)
+                    cursor = (cursor + relativedelta(months=1)).replace(day=1)
+                return periods
+            cursor = start_date
+            while cursor <= end_date:
+                periods.append(cursor)
+                cursor = cursor + timedelta(days=1)
+            return periods
+
+        periods = build_periods()
+
+        # --- Query: posts (raw counts, no normalization) ---
+        post_filters = {
+            'created_at__date__gte': start_date,
+            'created_at__date__lte': end_date,
+        }
+        if company:
+            post_filters['user__company'] = company
+
+        post_rows = (
+            CommunityPost.objects.filter(**post_filters)
+            .annotate(period=period_field('created_at'))
+            .values('period')
+            .annotate(total=Count('id'))
+            .order_by('period')
+        )
+
+        def normalize_period(value):
+            if hasattr(value, 'date'):
+                return value.date()
+            return value
+
+        # Index results by period
+        posts_by_period = {}
+        for row in post_rows:
+            posts_by_period[normalize_period(row['period'])] = row['total']
+
+        # --- Build chart data with raw post counts ---
+        chart_data = []
+        for period in periods:
+            posts_count = posts_by_period.get(period, 0)
+            chart_data.append({
+                'label': label_for_period(period),
+                'posts': posts_count,
+            })
+
+        # --- Compute segment for latest trend ---
+        values = [pt['posts'] for pt in chart_data if pt['posts'] is not None]
+        latest = values[-1] if values else 0
+        previous = values[-2] if len(values) > 1 else latest
+        delta = latest - previous
+
+        segments = [
+            {
+                'key': 'posts',
+                'label': 'Total Posts',
+                'value': latest,
+                'dir': 'up' if delta > 0 else ('down' if delta < 0 else 'flat'),
+                'change': f"{'+' if delta >= 0 else ''}{delta}",
+            }
+        ]
+
+        return Response({
+            'chart_data': chart_data,
+            'segments': segments,
+            'alert_text': None,
+        })
+
+
 class SentimentDistributionView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
