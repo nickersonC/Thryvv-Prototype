@@ -2031,8 +2031,8 @@ class CourseCompletionProportionsView(APIView):
                 {"error": "start_date and end_date are required"}, status=400
             )
 
-        start_date = self._parse_date(raw_start)
-        end_date = self._parse_date(raw_end)
+        start_date = self._parse_date(raw_start, "start_date")
+        end_date = self._parse_date(raw_end, "end_date")
 
         company = self._resolve_company(request)
 

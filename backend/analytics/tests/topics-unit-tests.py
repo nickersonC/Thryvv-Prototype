@@ -25,7 +25,6 @@ from analytics.models import (
 def make_company(name="Acme"):
     return Company.objects.create(name=name, industry="Tech")
 
-
 def make_user(company, email="u@test.com", active=True):
     return EndUser.objects.create(
         company=company,
@@ -47,7 +46,7 @@ def dt(year, month, day):
 
 def api_get(params, company=None):
     factory = RequestFactory()
-    request = factory.get("/topic-interest/", params)
+    request = factory.get("/topics", params)
 
     if company:
         request.headers = {"Authorization": auth_header(company)}
