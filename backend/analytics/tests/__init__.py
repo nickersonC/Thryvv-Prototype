@@ -1,1 +1,1 @@
-"""Project-level backend tests."""
+"""Analytics test package."""

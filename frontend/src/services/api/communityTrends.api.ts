@@ -32,3 +32,29 @@ export const fetchCommunityTrendsData = async (
     alertText: response.alert_text,
   };
 };
+
+export const fetchCommunityPostTrendsData = async (
+  range: TimeInterval,
+): Promise<TrendLineChartData> => {
+  const inclusiveEnd = new Date(range.end);
+  inclusiveEnd.setDate(inclusiveEnd.getDate() - 1);
+
+  const response = await requestJson<TrendLineChartSummaryResponse>(
+    "/community-post-trends/",
+    {
+      authRequired: false,
+      includeAuthHeader: true,
+      params: {
+        start_date: toISODate(range.start),
+        end_date: toISODate(inclusiveEnd),
+        granularity: range.granularity,
+      },
+    },
+  );
+
+  return {
+    chartData: response.chart_data || [],
+    segments: response.segments || [],
+    alertText: response.alert_text,
+  };
+};

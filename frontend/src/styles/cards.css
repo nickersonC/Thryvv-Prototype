@@ -7,7 +7,9 @@
   background: var(--color-bg-card);
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
-  transition: box-shadow var(--transition-base), transform var(--transition-base);
+  transition:
+    box-shadow var(--transition-base),
+    transform var(--transition-base);
 }
 
 .chart-card:hover,
@@ -19,7 +21,8 @@
 }
 
 /* Flex layout for cards with charts */
-.chart-card {
+.chart-card,
+.burnout-card {
   height: 100%;
   min-height: 400px;
   display: flex;
@@ -27,11 +30,14 @@
 }
 
 .chart-card .card-header,
-.chart-card .legend-row {
+.chart-card .legend-row,
+.burnout-card .card-header,
+.burnout-card .legend-row {
   flex-shrink: 0;
 }
 
-.chart-card .chart-container {
+.chart-card .chart-container,
+.burnout-card .chart-container {
   flex: 1;
   min-height: 0;
 }
@@ -63,7 +69,9 @@
   background: var(--color-bg-card);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  transition: box-shadow var(--transition-base), transform var(--transition-base);
+  transition:
+    box-shadow var(--transition-base),
+    transform var(--transition-base);
 }
 
 .aggregate-stats-card:hover {
@@ -87,8 +95,13 @@
   height: 32px;
 }
 
-.aggregate-stats-arrow  { width: 16px; height: 16px; }
-.aggregate-stats-change { font-size: 14px; }
+.aggregate-stats-arrow {
+  width: 16px;
+  height: 16px;
+}
+.aggregate-stats-change {
+  font-size: 14px;
+}
 
 .aggregate-stats-link {
   display: flex;
@@ -137,7 +150,9 @@
   border: 1px solid var(--color-border);
   border-radius: 14px;
   padding: 16px 18px;
-  transition: box-shadow var(--transition-base), transform var(--transition-base);
+  transition:
+    box-shadow var(--transition-base),
+    transform var(--transition-base);
 }
 
 .keyword-item:hover {
@@ -224,7 +239,7 @@
   margin-bottom: 16px;
   flex-wrap: wrap;
 }
- 
+
 .dist-card-header .card-header {
   margin-bottom: 0;
   flex-shrink: 0;
@@ -236,7 +251,7 @@
   margin-bottom: 16px;
   flex-wrap: wrap;
 }
- 
+
 .dist-tab {
   padding: 5px 14px;
   border-radius: 20px;
@@ -253,12 +268,12 @@
     background var(--transition-fast);
   white-space: nowrap;
 }
- 
+
 .dist-tab:hover {
   color: var(--color-text-secondary);
   border-color: var(--color-text-tertiary);
 }
- 
+
 .dist-tab--active {
   background: transparent;
   font-weight: 600;
