@@ -1,106 +1,36 @@
 import { TimeInterval } from "../../types/timeInterval";
 import { DistributionMetric } from "../../types/distribution";
+import { requestJson } from "./client.api";
 
-const MOCK_DISTRIBUTION_DATA: DistributionMetric[] = [
-  {
-    key: "steps",
-    label: "Steps",
-    unit: "steps",
-    color: "#478776",
-    mean: 6420,
-    median: 6100,
-    goalThreshold: 8000,
-    goalLabel: "meet 8k goal",
-    alertText: "↓ 12% below WHO recommended 8k",
-    data: [
-      { bin: "0–1k", count: 8, rangeStart: 0 },
-      { bin: "1k–2k", count: 14, rangeStart: 1000 },
-      { bin: "2k–3k", count: 22, rangeStart: 2000 },
-      { bin: "3k–4k", count: 38, rangeStart: 3000 },
-      { bin: "4k–5k", count: 55, rangeStart: 4000 },
-      { bin: "5k–6k", count: 72, rangeStart: 5000 },
-      { bin: "6k–7k", count: 89, rangeStart: 6000 },
-      { bin: "7k–8k", count: 76, rangeStart: 7000 },
-      { bin: "8k–9k", count: 54, rangeStart: 8000 },
-      { bin: "9k–10k", count: 35, rangeStart: 9000 },
-      { bin: "10k–11k", count: 21, rangeStart: 10000 },
-      { bin: "11k–12k", count: 12, rangeStart: 11000 },
-      { bin: "12k+", count: 6, rangeStart: 12000 },
-    ],
-  },
-  {
-    key: "bpm",
-    label: "Resting BPM",
-    unit: "bpm",
-    color: "#a53e62",
-    mean: 72,
-    median: 70,
-    goalThreshold: 60,
-    goalLabel: "in healthy range (≤60)",
-    alertText: "↑ Avg above optimal resting HR",
-    data: [
-      { bin: "40–50", count: 12, rangeStart: 40 },
-      { bin: "50–55", count: 28, rangeStart: 50 },
-      { bin: "55–60", count: 45, rangeStart: 55 },
-      { bin: "60–65", count: 66, rangeStart: 60 },
-      { bin: "65–70", count: 82, rangeStart: 65 },
-      { bin: "70–75", count: 74, rangeStart: 70 },
-      { bin: "75–80", count: 52, rangeStart: 75 },
-      { bin: "80–85", count: 31, rangeStart: 80 },
-      { bin: "85–90", count: 14, rangeStart: 85 },
-      { bin: "90+", count: 7, rangeStart: 90 },
-    ],
-  },
-  {
-    key: "water",
-    label: "Water Intake",
-    unit: "ml",
-    color: "#625fa0",
-    mean: 1650,
-    median: 1500,
-    goalThreshold: 2000,
-    goalLabel: "meet 2L goal",
-    alertText: "↓ Most employees under-hydrated",
-    data: [
-      { bin: "0–500", count: 6, rangeStart: 0 },
-      { bin: "500–750", count: 11, rangeStart: 500 },
-      { bin: "750–1k", count: 19, rangeStart: 750 },
-      { bin: "1k–1.25k", count: 34, rangeStart: 1000 },
-      { bin: "1.25–1.5k", count: 56, rangeStart: 1250 },
-      { bin: "1.5–1.75k", count: 71, rangeStart: 1500 },
-      { bin: "1.75–2k", count: 63, rangeStart: 1750 },
-      { bin: "2k–2.25k", count: 40, rangeStart: 2000 },
-      { bin: "2.25–2.5k", count: 22, rangeStart: 2250 },
-      { bin: "2.5k+", count: 9, rangeStart: 2500 },
-    ],
-  },
-  {
-    key: "calories",
-    label: "Calories Burned",
-    unit: "kcal",
-    color: "#ae7244",
-    mean: 420,
-    median: 390,
-    goalThreshold: 500,
-    goalLabel: "meet 500 kcal goal",
-    alertText: "↓ Avg active burn below target",
-    data: [
-      { bin: "0–100", count: 5, rangeStart: 0 },
-      { bin: "100–200", count: 10, rangeStart: 100 },
-      { bin: "200–300", count: 24, rangeStart: 200 },
-      { bin: "300–400", count: 58, rangeStart: 300 },
-      { bin: "400–500", count: 84, rangeStart: 400 },
-      { bin: "500–600", count: 61, rangeStart: 500 },
-      { bin: "600–700", count: 38, rangeStart: 600 },
-      { bin: "700–800", count: 19, rangeStart: 700 },
-      { bin: "800–900", count: 9, rangeStart: 800 },
-      { bin: "900+", count: 4, rangeStart: 900 },
-    ],
-  },
-];
+const toISODate = (date: Date) => date.toISOString().split("T")[0];
 
-export const fetchDistributionData = async (
-  _range: TimeInterval,
+const fetchDistributionFromEndpoint = async (
+  range: TimeInterval,
+  endpoint: "/sentiment-distribution/" | "/physical-distribution/",
 ): Promise<DistributionMetric[]> => {
-  return MOCK_DISTRIBUTION_DATA;
+  const inclusiveEnd = new Date(range.end);
+  inclusiveEnd.setDate(inclusiveEnd.getDate() - 1);
+
+  return requestJson<DistributionMetric[]>(endpoint, {
+    authRequired: false,
+    includeAuthHeader: true,
+    params: {
+      start_date: toISODate(range.start),
+      end_date: toISODate(inclusiveEnd),
+      granularity: range.granularity,
+    },
+  });
 };
+
+export const fetchSentimentDistributionData = (
+  range: TimeInterval,
+): Promise<DistributionMetric[]> =>
+  fetchDistributionFromEndpoint(range, "/sentiment-distribution/");
+
+export const fetchPhysicalDistributionData = (
+  range: TimeInterval,
+): Promise<DistributionMetric[]> =>
+  fetchDistributionFromEndpoint(range, "/physical-distribution/");
+
+// Backward-compatible alias for legacy query hooks.
+export const fetchDistributionData = fetchPhysicalDistributionData;

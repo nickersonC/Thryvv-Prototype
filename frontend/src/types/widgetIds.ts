@@ -32,7 +32,8 @@ export const WIDGET_IDS = [
   "burnout-risk-proportion",
   "mood-proportion",
   "course-completion-distribution",
-  "distribution",
+  "physical-distribution",
+  "sentiment-distribution",
 ] as const;
 
 export type WidgetId = (typeof WIDGET_IDS)[number];
