@@ -399,3 +399,252 @@ class ActiveUsersTests(TestCase):
         view = AggregateStatsView()
         result = view._active_users(empty, date(2026, 1, 1), date(2026, 1, 31))
         self.assertIsNone(result)
+
+
+class TrackerLogRateTests(TestCase):
+    def setUp(self):
+        self.company = make_company()
+        self.u1 = make_user(self.company, "u1@x.com")
+        self.u2 = make_user(self.company, "u2@x.com")
+        self.u3 = make_user(self.company, "u3@x.com")
+
+    def test_rate_for_users_who_checked_in(self):
+        ts = timezone.make_aware(timezone.datetime(2026, 1, 15, 10, 0))
+        make_checkin(self.u1, ts)
+        make_checkin(self.u2, ts)
+        view = AggregateStatsView()
+        result = view._tracker_log_rate(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, 200 / 3, places=1)
+
+    def test_multiple_checkins_by_same_user_count_once(self):
+        ts1 = timezone.make_aware(timezone.datetime(2026, 1, 10, 9, 0))
+        ts2 = timezone.make_aware(timezone.datetime(2026, 1, 12, 9, 0))
+        make_checkin(self.u1, ts1)
+        make_checkin(self.u1, ts2)
+        view = AggregateStatsView()
+        result = view._tracker_log_rate(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, 100 / 3, places=1)
+
+    def test_no_active_users_returns_none(self):
+        empty = make_company("Empty")
+        view = AggregateStatsView()
+        result = view._tracker_log_rate(
+            empty, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertIsNone(result)
+
+
+class AvgWellnessTests(TestCase):
+    def setUp(self):
+        self.company = make_company()
+        self.user = make_user(self.company)
+        ts = timezone.make_aware(timezone.datetime(2026, 1, 10, 9, 0))
+        make_checkin(self.user, ts, energy=8, stress=2)
+
+    def test_wellness_formula(self):
+        # (8*3.5) + ((10-2)*3.5) + 30 = 28 + 28 + 30 = 86
+        view = AggregateStatsView()
+        result = view._avg_wellness(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, 86.0)
+
+    def test_returns_none_when_no_data(self):
+        view = AggregateStatsView()
+        result = view._avg_wellness(
+            self.company, date(2025, 1, 1), date(2025, 1, 31))
+        self.assertIsNone(result)
+
+
+class AvgEnergyTests(TestCase):
+    def setUp(self):
+        self.company = make_company()
+        self.user = make_user(self.company)
+        ts = timezone.make_aware(timezone.datetime(2026, 1, 10, 9, 0))
+        make_checkin(self.user, ts, energy=6, stress=4)
+
+    def test_avg_energy_value(self):
+        view = AggregateStatsView()
+        result = view._avg_energy(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, 6.0)
+
+    def test_no_data_returns_none(self):
+        view = AggregateStatsView()
+        result = view._avg_energy(
+            self.company, date(2025, 1, 1), date(2025, 1, 31))
+        self.assertIsNone(result)
+
+
+class AvgSleepTests(TestCase):
+    def setUp(self):
+        self.company = make_company()
+        self.user = make_user(self.company)
+        ts = timezone.make_aware(timezone.datetime(2026, 1, 10, 9, 0))
+        make_physical(self.user, ts, sleep_minutes=480)
+
+    def test_converts_minutes_to_hours(self):
+        view = AggregateStatsView()
+        result = view._avg_sleep(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, 8.0)
+
+    def test_no_data_returns_none(self):
+        view = AggregateStatsView()
+        result = view._avg_sleep(
+            self.company, date(2025, 1, 1), date(2025, 1, 31))
+        self.assertIsNone(result)
+
+
+class StepsTests(TestCase):
+    def setUp(self):
+        self.company = make_company()
+        self.u1 = make_user(self.company, "s1@x.com")
+        self.u2 = make_user(self.company, "s2@x.com")
+        ts = timezone.make_aware(timezone.datetime(2026, 1, 10, 9, 0))
+        make_physical(self.u1, ts, steps=4000)
+        make_physical(self.u2, ts, steps=6000)
+
+    def test_avg_steps(self):
+        view = AggregateStatsView()
+        result = view._avg_steps(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, 5000.0)
+
+    def test_total_steps(self):
+        view = AggregateStatsView()
+        result = view._total_steps(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertEqual(result, 10000)
+
+    def test_steps_log_rate(self):
+        view = AggregateStatsView()
+        result = view._steps_log_rate(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, 100.0)
+
+    def test_steps_log_rate_no_active_users_returns_none(self):
+        empty = make_company("Empty")
+        view = AggregateStatsView()
+        result = view._steps_log_rate(
+            empty, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertIsNone(result)
+
+
+class AvgCaloriesTests(TestCase):
+    def setUp(self):
+        self.company = make_company()
+        self.user = make_user(self.company)
+        ts = timezone.make_aware(timezone.datetime(2026, 1, 10, 9, 0))
+        make_physical(self.user, ts, calories=500)
+
+    def test_avg_calories(self):
+        view = AggregateStatsView()
+        result = view._avg_calories(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, 500.0)
+
+    def test_no_data_returns_none(self):
+        view = AggregateStatsView()
+        result = view._avg_calories(
+            self.company, date(2025, 1, 1), date(2025, 1, 31))
+        self.assertIsNone(result)
+
+
+class CommunityMetricsTests(TestCase):
+    def setUp(self):
+        self.company = make_company()
+        self.u1 = make_user(self.company, "c1@x.com")
+        self.u2 = make_user(self.company, "c2@x.com")
+        self.u3 = make_user(self.company, "c3@x.com")
+
+        ts = timezone.make_aware(timezone.datetime(2026, 1, 10, 9, 0))
+        self.post = make_post(self.u1, ts)
+        make_interaction(self.u2, self.post, ts, itype="like")
+
+    def test_community_visitors_post_and_interact(self):
+        view = AggregateStatsView()
+        result = view._community_visitors(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, round(200 / 3, 2))
+
+    def test_community_posters(self):
+        view = AggregateStatsView()
+        result = view._community_posters(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, round(100 / 3, 2))
+
+    def test_community_engagement(self):
+        view = AggregateStatsView()
+        result = view._community_engagement(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, round(100 / 3, 2))
+
+    def test_community_total_posts(self):
+        view = AggregateStatsView()
+        result = view._community_total_posts(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertEqual(result, 1)
+
+    def test_community_visitors_no_active_users_returns_none(self):
+        empty = make_company("Empty")
+        view = AggregateStatsView()
+        result = view._community_visitors(
+            empty, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertIsNone(result)
+
+
+class CourseMetricsTests(TestCase):
+    def setUp(self):
+        self.company = make_company()
+        self.u1 = make_user(self.company, "e1@x.com")
+        self.u2 = make_user(self.company, "e2@x.com")
+        self.u3 = make_user(self.company, "e3@x.com")
+        self.course = Course.objects.create(
+            title="Wellbeing 101", instructor="Dr A",
+            category="Wellness", total_lessons=5, duration_minutes=60,
+        )
+        enrolled_ts = timezone.make_aware(timezone.datetime(2026, 1, 5, 9, 0))
+        completed_ts = timezone.make_aware(
+            timezone.datetime(2026, 1, 20, 9, 0))
+
+        make_enrollment(self.u1, self.course, enrolled_ts, status="Completed",
+                        completed_at=completed_ts, progress=100)
+        make_enrollment(self.u2, self.course, enrolled_ts, status="In Progress",
+                        progress=50)
+
+    def test_course_completion_percentage(self):
+        view = AggregateStatsView()
+        result = view._course_completion(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, 50.0)
+
+    def test_course_enrollment_rate(self):
+        view = AggregateStatsView()
+        result = view._course_enrollment_rate(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, round(200 / 3, 2))
+
+    def test_course_avg_completion_days(self):
+        view = AggregateStatsView()
+        result = view._course_avg_completion_days(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertEqual(result, 15.0)
+
+    def test_course_avg_progress(self):
+        view = AggregateStatsView()
+        result = view._course_avg_progress(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertAlmostEqual(result, 75.0)
+
+    def test_course_avg_completion_days_no_completions_returns_none(self):
+        view = AggregateStatsView()
+        result = view._course_avg_completion_days(
+            self.company, date(2025, 1, 1), date(2025, 1, 31))
+        self.assertIsNone(result)
+
+    def test_course_completion_no_enrollments_returns_none(self):
+        view = AggregateStatsView()
+        result = view._course_completion(
+            self.company, date(2025, 1, 1), date(2025, 1, 31))
+        self.assertIsNone(result)
