@@ -11,6 +11,7 @@ from django.db.models.functions import TruncDay, TruncMonth
 from datetime import date, datetime, timedelta
 from dateutil.relativedelta import relativedelta
 from django.core import signing
+from statistics import median
 
 from .models import (
     CommunityPost,
@@ -276,7 +277,8 @@ class AggregateStatsView(APIView):
         if total_active == 0:
             return None
 
-        post_filters = {"created_at__date__gte": start, "created_at__date__lte": end}
+        post_filters = {"created_at__date__gte": start,
+                        "created_at__date__lte": end}
         interaction_filters = {
             "created_at__date__gte": start,
             "created_at__date__lte": end,
@@ -336,7 +338,8 @@ class AggregateStatsView(APIView):
         if total_active == 0:
             return None
 
-        post_filters = {"created_at__date__gte": start, "created_at__date__lte": end}
+        post_filters = {"created_at__date__gte": start,
+                        "created_at__date__lte": end}
         if company:
             post_filters["user__company"] = company
 
@@ -352,7 +355,8 @@ class AggregateStatsView(APIView):
         """
         Raw count of community posts created in the window.
         """
-        post_filters = {"created_at__date__gte": start, "created_at__date__lte": end}
+        post_filters = {"created_at__date__gte": start,
+                        "created_at__date__lte": end}
         if company:
             post_filters["user__company"] = company
         return CommunityPost.objects.filter(**post_filters).count()
@@ -585,19 +589,20 @@ class AggregateStatsView(APIView):
             prev_start = prev_end - timedelta(days=6)
         elif granularity == "month":
             prev_start = start - relativedelta(months=1)
-            prev_end = end - relativedelta(months=1)
+            prev_end = start - timedelta(days=1)
         elif granularity == "year":
             prev_start = start - relativedelta(years=1)
             prev_end = end - relativedelta(years=1)
-        else:  # day or fallback
-            prev_start = start - timedelta(days=1)
-            prev_end = end - timedelta(days=1)
+        else:  # week when fallback
+            prev_end = start - timedelta(days=1)
+            prev_start = prev_end - timedelta(days=6)
         return prev_start, prev_end
 
     def get(self, request):
         raw_start = request.query_params.get("start_date")
         raw_end = request.query_params.get("end_date")
-        granularity = request.query_params.get("granularity", "").strip().lower()
+        granularity = request.query_params.get(
+            "granularity", "").strip().lower()
         metric = request.query_params.get("metric", "engagement_score").strip()
 
         timeframe = request.query_params.get("timeframe", "").strip().lower()
@@ -1030,8 +1035,10 @@ class ParticipationTrendsView(APIView):
                 }
             )
 
-        max_habit = max((item["habitCheckins"] for item in raw_chart), default=0)
-        max_posts = max((item["communityPosts"] for item in raw_chart), default=0)
+        max_habit = max((item["habitCheckins"]
+                        for item in raw_chart), default=0)
+        max_posts = max((item["communityPosts"]
+                        for item in raw_chart), default=0)
         max_mood = max((item["moodCheckins"] for item in raw_chart), default=0)
 
         def to_percent(value, max_value):
@@ -1073,7 +1080,8 @@ class ParticipationTrendsView(APIView):
             (
                 (
                     row["month"],
-                    row["habitCheckins"] + row["communityPosts"] + row["moodCheckins"],
+                    row["habitCheckins"] +
+                    row["communityPosts"] + row["moodCheckins"],
                 )
                 for row in chart_data
             ),
@@ -1306,7 +1314,8 @@ class DailyAggregateViewSet(viewsets.ViewSet):
         current_date = start_date
         while current_date <= end_date:
             results.append(
-                {"date": current_date, **company.get_daily_aggregate(current_date)}
+                {"date": current_date, **
+                    company.get_daily_aggregate(current_date)}
             )
             current_date += timedelta(days=1)
         return Response(
@@ -1369,12 +1378,12 @@ class SentimentTrendsView(APIView):
     ANONYMITY_THRESHOLD = 20
 
     def _resolve_company(self, request):
-        auth_header = request.headers.get('Authorization', '')
-        if auth_header.startswith('Token '):
-            raw_token = auth_header.split(' ', 1)[1].strip()
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Token "):
+            raw_token = auth_header.split(" ", 1)[1].strip()
             try:
-                payload = signing.loads(raw_token, salt='thryvv-company-auth')
-                company_id = payload.get('company_id')
+                payload = signing.loads(raw_token, salt="thryvv-company-auth")
+                company_id = payload.get("company_id")
                 return Company.objects.filter(id=company_id).first()
             except Exception:
                 pass
@@ -1388,9 +1397,12 @@ class SentimentTrendsView(APIView):
             raise ValueError(f"{name} must be YYYY-MM-DD")
 
     def get(self, request):
-        raw_start = request.query_params.get('start_date') or request.query_params.get('start')
-        raw_end = request.query_params.get('end_date') or request.query_params.get('end')
-        granularity = (request.query_params.get('granularity') or 'month').strip().lower()
+        raw_start = request.query_params.get(
+            'start_date') or request.query_params.get('start')
+        raw_end = request.query_params.get(
+            'end_date') or request.query_params.get('end')
+        granularity = (request.query_params.get(
+            'granularity') or 'month').strip().lower()
 
         if not raw_start or not raw_end:
             return Response(
@@ -1513,7 +1525,8 @@ class SentimentTrendsView(APIView):
             # Wellness: formula yields 30-100 → pass as-is (already 0-100 scale)
             wellness = None
             if ci and ci['entry_count'] >= self.ANONYMITY_THRESHOLD and ci['avg_energy'] is not None and ci['avg_stress'] is not None:
-                raw_wellness = (ci['avg_energy'] * 3.5) + ((10 - ci['avg_stress']) * 3.5) + 30
+                raw_wellness = (ci['avg_energy'] * 3.5) + \
+                    ((10 - ci['avg_stress']) * 3.5) + 30
                 wellness = round(raw_wellness, 1)
 
             # Sleep: minutes → percentage of 8-hour target, capped at 100
@@ -1582,189 +1595,130 @@ class MoodProportionsView(APIView):
                 pass
         return None
 
-    @staticmethod
-    def _parse_date(value: str, name: str):
-        try:
-            return datetime.strptime(value, '%Y-%m-%d').date()
-        except (ValueError, TypeError):
-            raise ValueError(f"{name} must be YYYY-MM-DD")
+    def _parse_date(self, value):
+        return datetime.strptime(value, "%Y-%m-%d").date()
 
     def get(self, request):
-        raw_start = request.query_params.get('start_date') or request.query_params.get('start')
-        raw_end = request.query_params.get('end_date') or request.query_params.get('end')
-        granularity = (request.query_params.get('granularity') or 'month').strip().lower()
+        raw_start = request.query_params.get("start_date") or request.query_params.get(
+            "start"
+        )
+        raw_end = request.query_params.get("end_date") or request.query_params.get(
+            "end"
+        )
+        granularity = (request.query_params.get(
+            "granularity") or "month").lower()
 
         if not raw_start or not raw_end:
-            return Response(
-                {'error': 'start_date and end_date are required'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return Response({"error": "start_date and end_date are required"}, status=400)
 
-        if granularity not in ('week', 'month', 'year'):
-            return Response(
-                {'error': 'granularity must be one of: week, month, year'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        try:
-            start_date = self._parse_date(raw_start, 'start_date')
-            end_date = self._parse_date(raw_end, 'end_date')
-        except ValueError as exc:
-            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-
-        if start_date > end_date:
-            return Response(
-                {'error': 'start_date must be on or before end_date'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        start_date = self._parse_date(raw_start)
+        end_date = self._parse_date(raw_end)
 
         company = self._resolve_company(request)
 
-        # --- Build period buckets (same pattern as BurnoutRiskSummaryView) ---
+        qs = BaselineCheckInEmotion.objects.filter(
+            checkin__checkin_timestamp__date__gte=start_date,
+            checkin__checkin_timestamp__date__lte=end_date
+        )
+
+        if company:
+            qs = qs.filter(checkin__user__company=company)
+
         period_field = TruncMonth if granularity == 'year' else TruncDay
 
-        def label_for_period(period_date):
-            if granularity == 'year':
-                return period_date.strftime('%b')
-            if granularity == 'week':
-                return period_date.strftime('%a')
-            return period_date.strftime('%d %b')
+        rows = (
+            qs.annotate(
+                period=period_field("checkin__checkin_timestamp"),
+                category=F("emotion__category")
+            )
+            .values("period", "category")
+            .annotate(total=Count("id"))
+            .order_by("period")
+        )
 
-        def build_periods():
-            periods = []
-            if granularity == 'year':
-                cursor = start_date.replace(day=1)
-                stop = end_date.replace(day=1)
-                while cursor <= stop:
-                    periods.append(cursor)
-                    cursor = (cursor + relativedelta(months=1)).replace(day=1)
-                return periods
-            cursor = start_date
+        def normalize(p):
+            return p.date() if hasattr(p, "date") else p
+
+        periods = []
+        cursor = start_date
+
+        if granularity == "year":
+            cursor = start_date.replace(day=1)
+            end_cursor = end_date.replace(day=1)
+
+            while cursor <= end_cursor:
+                periods.append(cursor)
+                cursor = (cursor + timedelta(days=32)).replace(day=1)
+        else:
             while cursor <= end_date:
                 periods.append(cursor)
-                cursor = cursor + timedelta(days=1)
-            return periods
+                cursor += timedelta(days=1)
 
-        periods = build_periods()
-
-        # --- Query: energy & wellness from BaselineCheckIn ---
-        checkin_filters = {
-            'checkin_timestamp__date__gte': start_date,
-            'checkin_timestamp__date__lte': end_date,
+        buckets = {
+            p: {"low": 0, "moderate": 0, "high": 0}
+            for p in periods
         }
-        if company:
-            checkin_filters['user__company'] = company
 
-        checkin_rows = (
-            BaselineCheckIn.objects.filter(**checkin_filters)
-            .annotate(period=period_field('checkin_timestamp'))
-            .values('period')
-            .annotate(
-                avg_energy=Avg('energy_level'),
-                avg_stress=Avg('stress_level'),
-                entry_count=Count('id'),
-            )
-            .order_by('period')
-        )
-
-        # --- Query: sleep from PhysicalActivityMetric ---
-        sleep_filters = {
-            'recorded_at__date__gte': start_date,
-            'recorded_at__date__lte': end_date,
-            'sleep_minutes__isnull': False,
+        CATEGORY_MAP = {
+            "positive": "low",
+            "neutral": "moderate",
+            "negative": "high",
         }
-        if company:
-            sleep_filters['user__company'] = company
 
-        sleep_rows = (
-            PhysicalActivityMetric.objects.filter(**sleep_filters)
-            .annotate(period=period_field('recorded_at'))
-            .values('period')
-            .annotate(
-                avg_sleep=Avg('sleep_minutes'),
-                entry_count=Count('id'),
-            )
-            .order_by('period')
-        )
+        for r in rows:
+            period = normalize(r["period"])
+            category = r["category"]
 
-        def normalize_period(value):
-            if hasattr(value, 'date'):
-                return value.date()
-            return value
+            if period not in buckets:
+                continue
+        
+            segment = CATEGORY_MAP.get(category)
+            if not segment:
+                continue
+            
+            buckets[period][segment] += r["total"]
 
-        # Index query results by period
-        checkin_by_period = {}
-        for row in checkin_rows:
-            checkin_by_period[normalize_period(row['period'])] = row
-
-        sleep_by_period = {}
-        for row in sleep_rows:
-            sleep_by_period[normalize_period(row['period'])] = row
-
-        # --- Build chart data with anonymity threshold ---
         chart_data = []
-        for period in periods:
-            ci = checkin_by_period.get(period)
-            sl = sleep_by_period.get(period)
+        hidden_periods = 0
 
-            # Energy: 1-10 → normalised to 0-100
-            energy = None
-            if ci and ci['entry_count'] >= self.ANONYMITY_THRESHOLD and ci['avg_energy'] is not None:
-                energy = round((ci['avg_energy'] / 10) * 100, 1)
+        for p in periods:
+            values = buckets[p]
+            total_entries = sum(values.values())
 
-            # Wellness: formula yields 30-100 → pass as-is (already 0-100 scale)
-            wellness = None
-            if ci and ci['entry_count'] >= self.ANONYMITY_THRESHOLD and ci['avg_energy'] is not None and ci['avg_stress'] is not None:
-                raw_wellness = (ci['avg_energy'] * 3.5) + ((10 - ci['avg_stress']) * 3.5) + 30
-                wellness = round(raw_wellness, 1)
+            if total_entries < self.ANONYMITY_THRESHOLD:
+                hidden_periods += 1
+                chart_data.append({
+                    "month": p.strftime("%b %Y" if granularity == "year" else "%d %b"),
+                    "low": 0,
+                    "moderate": 0,
+                    "high": 0,
+                    "sort_key": p
+                })
+            else:
+                chart_data.append({
+                    "month": p.strftime("%b %Y" if granularity == "year" else "%d %b"),
+                    "low": round(values["low"] / total_entries * 100),
+                    "moderate": round(values["moderate"] / total_entries * 100),
+                    "high": round(values["high"] / total_entries * 100),
+                    "sort_key": p
+                })
 
-            # Sleep: minutes → percentage of 8-hour target, capped at 100
-            sleep = None
-            if sl and sl['entry_count'] >= self.ANONYMITY_THRESHOLD and sl['avg_sleep'] is not None:
-                sleep = round(min((sl['avg_sleep'] / 480) * 100, 100), 1)
+        chart_data.sort(key=lambda x: x["sort_key"])
 
-            chart_data.append({
-                'label': label_for_period(period),
-                'energy': energy,
-                'sleepQuality': sleep,
-                'wellness': wellness,
-            })
+        for item in chart_data:
+            item.pop("sort_key")
 
-        # --- Compute legend segments ---
-        def compute_segment(key, display_label):
-            values = [pt[key] for pt in chart_data if pt[key] is not None]
-            latest = values[-1] if values else 0
-            previous = values[-2] if len(values) > 1 else latest
-            delta = round(latest - previous, 1) if latest and previous else 0
-            return {
-                'key': key,
-                'label': display_label,
-                'value': latest,
-                'dir': 'up' if delta > 0 else ('down' if delta < 0 else 'flat'),
-                'change': f"{'+' if delta >= 0 else ''}{delta}%",
-            }
-
-        segments = [
-            compute_segment('energy', 'Energy Level'),
-            compute_segment('sleepQuality', 'Sleep Quality'),
-            compute_segment('wellness', 'Wellness Score'),
-        ]
-
-        # Anonymity notice when data is suppressed
-        suppressed = sum(
-            1 for pt in chart_data
-            if pt['energy'] is None and pt['sleepQuality'] is None and pt['wellness'] is None
-        )
-        alert_text = None
-        if suppressed > 0:
-            alert_text = f'{suppressed} period(s) hidden — fewer than {self.ANONYMITY_THRESHOLD} entries'
+        alert_text = f'{hidden_periods} period(s) hidden - fewer than 20 entries' if hidden_periods > 0 else None
 
         return Response({
-            'chart_data': chart_data,
-            'segments': segments,
-            'alert_text': alert_text,
+            "chart_data": chart_data,
+            "segments": [
+                {"key": "low", "label": "Positive", "value": 0},
+                {"key": "moderate", "label": "Neutral", "value": 0},
+                {"key": "high", "label": "Negative", "value": 0},
+            ],
+            "alert_text": alert_text
         })
-
 
 class CommunityTrendsView(APIView):
     """
@@ -1994,17 +1948,31 @@ class CommunityTrendsView(APIView):
         })
 
 
-class CourseCompletionProportionsView(APIView):
+class CommunityPostTrendsView(APIView):
+    """
+    GET /api/community-post-trends/
+
+    Returns time-series raw post counts (not normalized) for the community,
+    grouped by the selected granularity. Perfect for a focused "Total Posts"
+    chart with dynamic y-axis scaling.
+
+    Query parameters
+    ----------------
+    start_date  : YYYY-MM-DD  (required)
+    end_date    : YYYY-MM-DD  (required)
+    granularity : week | month | year  (required)
+    """
+
     authentication_classes = []
     permission_classes = [AllowAny]
 
     def _resolve_company(self, request):
-        auth_header = request.headers.get("Authorization", "")
-        if auth_header.startswith("Token "):
-            raw_token = auth_header.split(" ", 1)[1].strip()
+        auth_header = request.headers.get('Authorization', '')
+        if auth_header.startswith('Token '):
+            raw_token = auth_header.split(' ', 1)[1].strip()
             try:
-                payload = signing.loads(raw_token, salt="thryvv-company-auth")
-                company_id = payload.get("company_id")
+                payload = signing.loads(raw_token, salt='thryvv-company-auth')
+                company_id = payload.get('company_id')
                 return Company.objects.filter(id=company_id).first()
             except Exception:
                 pass
@@ -2024,7 +1992,8 @@ class CourseCompletionProportionsView(APIView):
         raw_end = request.query_params.get("end_date") or request.query_params.get(
             "end"
         )
-        granularity = (request.query_params.get("granularity") or "month").lower()
+        granularity = (request.query_params.get(
+            "granularity") or "month").lower()
 
         if not raw_start or not raw_end:
             return Response(

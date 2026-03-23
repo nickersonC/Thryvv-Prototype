@@ -235,7 +235,7 @@ export default function DistributionCard({
                 <span className="dist-footer__divider" />
                 <span className="dist-footer__stat">
                   <span className="dist-footer__num">
-                    {Math.round((meetGoal / total) * 100)}%
+                    {total > 0 ? Math.round((meetGoal / total) * 100) : 0}%
                   </span>{" "}
                   compliance
                 </span>
