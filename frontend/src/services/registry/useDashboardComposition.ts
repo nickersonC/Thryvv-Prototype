@@ -1,6 +1,7 @@
 import { useMemo, createElement } from "react";
 import { useQueries, UseQueryResult } from "@tanstack/react-query";
 import {
+  CompositionWidget,
   DashboardComposition,
   NormalizedWidgetInstance,
   WidgetDefinition,
@@ -35,7 +36,7 @@ type NormalizedSection = {
 
 const normalizeWidget = (
   sectionKey: string,
-  widget: string | WidgetInstance,
+  widget: CompositionWidget,
   index: number,
 ): NormalizedWidgetInstance => {
   if (typeof widget === "string") {

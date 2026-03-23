@@ -44,6 +44,10 @@
     grid-template-columns: 1fr;
   }
 
+  .keyword-burnout-grid {
+    grid-template-columns: 1fr;
+  }
+
   .keywords-grid {
     grid-template-columns: repeat(2, 1fr);
   }

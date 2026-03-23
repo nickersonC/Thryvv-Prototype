@@ -1,6 +1,7 @@
 import {
   AggregateStatsCard,
   LineChartCard,
+  TrendLineChartCard,
   PieChartCard,
   RankedLabelsCard,
   ProportionTrendCard,
@@ -41,6 +42,28 @@ export const lineChartWidget = (
 ): WidgetDefinition => ({
   id,
   component: LineChartCard,
+  query: { queryKey, queryFn },
+  mapProps: ({ queryResult }) => ({
+    chartData: queryResult?.data?.chartData ?? [],
+    segments: queryResult?.data?.segments ?? [],
+    alertText: queryResult?.data?.alertText,
+    loading: queryResult?.isLoading ?? false,
+  }),
+  defaultProps: {
+    title,
+    ...extraDefaults,
+  },
+});
+
+export const trendLineChartWidget = (
+  id: string,
+  title: string,
+  queryKey: readonly unknown[],
+  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  extraDefaults: Record<string, any> = {},
+): WidgetDefinition => ({
+  id,
+  component: TrendLineChartCard,
   query: { queryKey, queryFn },
   mapProps: ({ queryResult }) => ({
     chartData: queryResult?.data?.chartData ?? [],
