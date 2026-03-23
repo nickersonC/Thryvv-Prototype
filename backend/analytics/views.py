@@ -276,7 +276,8 @@ class AggregateStatsView(APIView):
         if total_active == 0:
             return None
 
-        post_filters = {"created_at__date__gte": start, "created_at__date__lte": end}
+        post_filters = {"created_at__date__gte": start,
+                        "created_at__date__lte": end}
         interaction_filters = {
             "created_at__date__gte": start,
             "created_at__date__lte": end,
@@ -336,7 +337,8 @@ class AggregateStatsView(APIView):
         if total_active == 0:
             return None
 
-        post_filters = {"created_at__date__gte": start, "created_at__date__lte": end}
+        post_filters = {"created_at__date__gte": start,
+                        "created_at__date__lte": end}
         if company:
             post_filters["user__company"] = company
 
@@ -352,7 +354,8 @@ class AggregateStatsView(APIView):
         """
         Raw count of community posts created in the window.
         """
-        post_filters = {"created_at__date__gte": start, "created_at__date__lte": end}
+        post_filters = {"created_at__date__gte": start,
+                        "created_at__date__lte": end}
         if company:
             post_filters["user__company"] = company
         return CommunityPost.objects.filter(**post_filters).count()
@@ -585,19 +588,20 @@ class AggregateStatsView(APIView):
             prev_start = prev_end - timedelta(days=6)
         elif granularity == "month":
             prev_start = start - relativedelta(months=1)
-            prev_end = end - relativedelta(months=1)
+            prev_end = start - timedelta(days=1)
         elif granularity == "year":
             prev_start = start - relativedelta(years=1)
             prev_end = end - relativedelta(years=1)
-        else:  # day or fallback
-            prev_start = start - timedelta(days=1)
-            prev_end = end - timedelta(days=1)
+        else:  # week when fallback
+            prev_end = start - timedelta(days=1)
+            prev_start = prev_end - timedelta(days=6)
         return prev_start, prev_end
 
     def get(self, request):
         raw_start = request.query_params.get("start_date")
         raw_end = request.query_params.get("end_date")
-        granularity = request.query_params.get("granularity", "").strip().lower()
+        granularity = request.query_params.get(
+            "granularity", "").strip().lower()
         metric = request.query_params.get("metric", "engagement_score").strip()
 
         timeframe = request.query_params.get("timeframe", "").strip().lower()
@@ -1030,8 +1034,10 @@ class ParticipationTrendsView(APIView):
                 }
             )
 
-        max_habit = max((item["habitCheckins"] for item in raw_chart), default=0)
-        max_posts = max((item["communityPosts"] for item in raw_chart), default=0)
+        max_habit = max((item["habitCheckins"]
+                        for item in raw_chart), default=0)
+        max_posts = max((item["communityPosts"]
+                        for item in raw_chart), default=0)
         max_mood = max((item["moodCheckins"] for item in raw_chart), default=0)
 
         def to_percent(value, max_value):
@@ -1073,7 +1079,8 @@ class ParticipationTrendsView(APIView):
             (
                 (
                     row["month"],
-                    row["habitCheckins"] + row["communityPosts"] + row["moodCheckins"],
+                    row["habitCheckins"] +
+                    row["communityPosts"] + row["moodCheckins"],
                 )
                 for row in chart_data
             ),
@@ -1306,7 +1313,8 @@ class DailyAggregateViewSet(viewsets.ViewSet):
         current_date = start_date
         while current_date <= end_date:
             results.append(
-                {"date": current_date, **company.get_daily_aggregate(current_date)}
+                {"date": current_date, **
+                    company.get_daily_aggregate(current_date)}
             )
             current_date += timedelta(days=1)
         return Response(
@@ -1369,12 +1377,12 @@ class SentimentTrendsView(APIView):
     ANONYMITY_THRESHOLD = 20
 
     def _resolve_company(self, request):
-        auth_header = request.headers.get('Authorization', '')
-        if auth_header.startswith('Token '):
-            raw_token = auth_header.split(' ', 1)[1].strip()
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Token "):
+            raw_token = auth_header.split(" ", 1)[1].strip()
             try:
-                payload = signing.loads(raw_token, salt='thryvv-company-auth')
-                company_id = payload.get('company_id')
+                payload = signing.loads(raw_token, salt="thryvv-company-auth")
+                company_id = payload.get("company_id")
                 return Company.objects.filter(id=company_id).first()
             except Exception:
                 pass
@@ -1388,9 +1396,12 @@ class SentimentTrendsView(APIView):
             raise ValueError(f"{name} must be YYYY-MM-DD")
 
     def get(self, request):
-        raw_start = request.query_params.get('start_date') or request.query_params.get('start')
-        raw_end = request.query_params.get('end_date') or request.query_params.get('end')
-        granularity = (request.query_params.get('granularity') or 'month').strip().lower()
+        raw_start = request.query_params.get(
+            'start_date') or request.query_params.get('start')
+        raw_end = request.query_params.get(
+            'end_date') or request.query_params.get('end')
+        granularity = (request.query_params.get(
+            'granularity') or 'month').strip().lower()
 
         if not raw_start or not raw_end:
             return Response(
@@ -1513,7 +1524,8 @@ class SentimentTrendsView(APIView):
             # Wellness: formula yields 30-100 → pass as-is (already 0-100 scale)
             wellness = None
             if ci and ci['entry_count'] >= self.ANONYMITY_THRESHOLD and ci['avg_energy'] is not None and ci['avg_stress'] is not None:
-                raw_wellness = (ci['avg_energy'] * 3.5) + ((10 - ci['avg_stress']) * 3.5) + 30
+                raw_wellness = (ci['avg_energy'] * 3.5) + \
+                    ((10 - ci['avg_stress']) * 3.5) + 30
                 wellness = round(raw_wellness, 1)
 
             # Sleep: minutes → percentage of 8-hour target, capped at 100
@@ -1586,9 +1598,14 @@ class MoodProportionsView(APIView):
         return datetime.strptime(value, "%Y-%m-%d").date()
 
     def get(self, request):
-        raw_start = request.query_params.get("start_date") or request.query_params.get("start")
-        raw_end = request.query_params.get("end_date") or request.query_params.get("end")
-        granularity = (request.query_params.get("granularity") or "month").lower()
+        raw_start = request.query_params.get("start_date") or request.query_params.get(
+            "start"
+        )
+        raw_end = request.query_params.get("end_date") or request.query_params.get(
+            "end"
+        )
+        granularity = (request.query_params.get(
+            "granularity") or "month").lower()
 
         if not raw_start or not raw_end:
             return Response({"error": "start_date and end_date are required"}, status=400)
@@ -1954,9 +1971,12 @@ class CourseCompletionProportionsView(APIView):
             raise ValueError(f"{name} must be YYYY-MM-DD")
 
     def get(self, request):
-        raw_start = request.query_params.get('start_date') or request.query_params.get('start')
-        raw_end = request.query_params.get('end_date') or request.query_params.get('end')
-        granularity = (request.query_params.get('granularity') or 'month').strip().lower()
+        raw_start = request.query_params.get(
+            'start_date') or request.query_params.get('start')
+        raw_end = request.query_params.get(
+            'end_date') or request.query_params.get('end')
+        granularity = (request.query_params.get(
+            'granularity') or 'month').strip().lower()
 
         if not raw_start or not raw_end:
             return Response(
@@ -2060,7 +2080,8 @@ class CourseCompletionProportionsView(APIView):
             if itype == 'view':
                 views_by_period[p] = views_by_period.get(p, 0) + row['total']
             else:
-                engagements_by_period[p] = engagements_by_period.get(p, 0) + row['total']
+                engagements_by_period[p] = engagements_by_period.get(
+                    p, 0) + row['total']
 
         # --- Build raw counts and find max for normalisation ---
         raw_data = []
@@ -2079,7 +2100,8 @@ class CourseCompletionProportionsView(APIView):
             })
 
         max_views = max((d['views'] for d in raw_data), default=0)
-        max_engagements = max((d['commentsLikes'] for d in raw_data), default=0)
+        max_engagements = max((d['commentsLikes']
+                              for d in raw_data), default=0)
         max_posts = max((d['posts'] for d in raw_data), default=0)
 
         def to_percent(value, max_value):
@@ -2137,6 +2159,7 @@ class CourseCompletionProportionsView(APIView):
             'segments': segments,
             'alert_text': alert_text,
         })
+
     def _parse_date(self, value):
         return datetime.strptime(value, "%Y-%m-%d").date()
 
@@ -2147,7 +2170,8 @@ class CourseCompletionProportionsView(APIView):
         raw_end = request.query_params.get("end_date") or request.query_params.get(
             "end"
         )
-        granularity = (request.query_params.get("granularity") or "month").lower()
+        granularity = (request.query_params.get(
+            "granularity") or "month").lower()
 
         if not raw_start or not raw_end:
             return Response(
