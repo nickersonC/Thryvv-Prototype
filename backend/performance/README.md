@@ -11,8 +11,8 @@ Each run generates a timestamped folder under:
 - performance/reports/<timestamp>/api_summary.csv
 - performance/reports/<timestamp>/performance_report.md
 - performance/reports/<timestamp>/lighthouse_summary.csv
-- performance/reports/<timestamp>/lighthouse/*.html
-- performance/reports/<timestamp>/lighthouse/*.json
+- performance/reports/<timestamp>/lighthouse/\*.html
+- performance/reports/<timestamp>/lighthouse/\*.json
 
 The markdown report is presentation-ready for your NFR section.
 
@@ -21,8 +21,8 @@ The markdown report is presentation-ready for your NFR section.
 1. Backend server running at the configured base URL.
 2. Frontend server running (default config points to http://localhost:5173).
 3. Node.js and `npx` available in PATH (required for Lighthouse).
-2. Seeded data available in the database.
-3. Python environment activated.
+4. Seeded data available in the database.
+5. Python environment activated.
 
 ## Run
 
