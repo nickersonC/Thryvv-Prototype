@@ -12,6 +12,7 @@
 /* Components */
 @import './cards.css';
 @import './charts.css';
+@import './ai-insights.css';
 
 /* Utilities */
 @import './animations.css';
