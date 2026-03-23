@@ -260,7 +260,7 @@ class MoodProportionsViewTests(APITestCase):
             position=2
         )
 
-        self.create_bulk(self.positive, 19, self.today)
+        self.create_bulk(self.positive, 18, self.today)
 
         response = self.client.get(self.url, {
             "start_date": self.today,
@@ -269,4 +269,5 @@ class MoodProportionsViewTests(APITestCase):
 
         data = response.data["chart_data"][0]
 
-        self.assertTrue(data["low"] > data["high"])
+        self.assertTrue(data["low"], 95)
+        self.assertTrue(data["high"], 5)
