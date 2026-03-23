@@ -1,0 +1,112 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "profiles": [
+    {
+      "name": "baseline",
+      "concurrency": 5,
+      "requests_per_endpoint": 40,
+      "max_p95_ms": 700,
+      "max_error_rate_pct": 1
+    },
+    {
+      "name": "expected",
+      "concurrency": 20,
+      "requests_per_endpoint": 160,
+      "max_p95_ms": 1200,
+      "max_error_rate_pct": 2
+    },
+    {
+      "name": "stress",
+      "concurrency": 50,
+      "requests_per_endpoint": 400,
+      "max_p95_ms": 2500,
+      "max_error_rate_pct": 5
+    }
+  ],
+  "endpoints": [
+    {
+      "name": "Aggregate Stats",
+      "path": "/api/aggregate-stats/",
+      "params": {
+        "start_date": "2026-01-01",
+        "end_date": "2026-01-31",
+        "granularity": "month",
+        "metric": "engagement_score"
+      }
+    },
+    {
+      "name": "Participation Trends",
+      "path": "/api/participation-trends/",
+      "params": {
+        "start_date": "2026-01-01",
+        "end_date": "2026-01-31",
+        "granularity": "month"
+      }
+    },
+    {
+      "name": "Sentiment Trends",
+      "path": "/api/sentiment-trends/",
+      "params": {
+        "start_date": "2026-01-01",
+        "end_date": "2026-01-31",
+        "granularity": "month"
+      }
+    },
+    {
+      "name": "Community Trends",
+      "path": "/api/community-trends/",
+      "params": {
+        "start_date": "2026-01-01",
+        "end_date": "2026-01-31",
+        "granularity": "month"
+      }
+    },
+    {
+      "name": "Sentiment Distribution",
+      "path": "/api/sentiment-distribution/",
+      "params": {
+        "start_date": "2026-01-01",
+        "end_date": "2026-01-31",
+        "granularity": "month"
+      }
+    },
+    {
+      "name": "Physical Distribution",
+      "path": "/api/physical-distribution/",
+      "params": {
+        "start_date": "2026-01-01",
+        "end_date": "2026-01-31",
+        "granularity": "month"
+      }
+    },
+    {
+      "name": "Topic Interest",
+      "path": "/api/topics",
+      "params": {
+        "start": "2026-01-01",
+        "end": "2026-01-31"
+      }
+    }
+  ],
+  "lighthouse": {
+    "enabled": true,
+    "min_performance_score": 0.8,
+    "max_lcp_ms": 2500,
+    "max_cls": 0.1,
+    "max_tbt_ms": 300,
+    "pages": [
+      {
+        "name": "Dashboard Home",
+        "url": "http://localhost:5173/"
+      },
+      {
+        "name": "Sentiment Insights",
+        "url": "http://localhost:5173/sentiment-insights"
+      },
+      {
+        "name": "Community Insights",
+        "url": "http://localhost:5173/community-insights"
+      }
+    ]
+  }
+}
