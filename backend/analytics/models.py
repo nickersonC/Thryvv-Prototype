@@ -403,6 +403,42 @@ class PhysicalActivityMetric(models.Model):
         return f"{self.user.email} - {self.recorded_at.date()}"
 
 
+class WaterIntakeLog(models.Model):
+    """
+    Time-series water intake data for hydration monitoring.
+    TimescaleDB hypertable for efficient columnar storage.
+    """
+    user = models.ForeignKey(EndUser, on_delete=models.CASCADE, related_name='water_intake_logs')
+    recorded_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    # Intake measurement (millilitres per entry)
+    amount_ml = models.IntegerField(
+        validators=[MinValueValidator(0), MaxValueValidator(5000)],
+    )
+
+    # Source tracking (mirrors PhysicalActivityMetric)
+    data_source = models.CharField(
+        max_length=50,
+        choices=[
+            ('Fitbit', 'Fitbit'),
+            ('Apple Watch', 'Apple Watch'),
+            ('Google Fit', 'Google Fit'),
+            ('Manual', 'Manual Entry'),
+        ],
+        default='Manual',
+    )
+
+    class Meta:
+        db_table = 'water_intake_logs'
+        ordering = ['-recorded_at']
+        indexes = [
+            models.Index(fields=['user', '-recorded_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.user.email} - {self.amount_ml}ml - {self.recorded_at.date()}"
+
+
 # ==========================================
 # WELLNESS SENTIMENT TRACKING
 # ==========================================

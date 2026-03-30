@@ -49,6 +49,7 @@ from analytics.models import (  # noqa: E402
     SentimentLogEmotion,
     UserCourseEnrollment,
     UserHabit,
+    WaterIntakeLog,
 )
 
 
@@ -468,6 +469,33 @@ def generate_longitudinal_data(users, days):
                 data_source=random.choices(["Manual", "Fitbit", "Apple Watch", "Google Fit"], weights=[0.1, 0.35, 0.35, 0.2], k=1)[0],
             )
             activity_count += 1
+
+            # Water intake: 2-5 log entries per day (people drink throughout the day).
+            # Higher energy / lower stress → better hydration habits.
+            # Seasonal: people drink more in warmer months (May-Sep).
+            seasonal_hydration = 1.0 + 0.15 * math.sin((2 * math.pi * (day.month - 1)) / 12.0)
+            base_daily_ml = int(clamp(
+                1400 + energy * 60 - stress * 40 + random.gauss(0, 200),
+                600, 3200,
+            ) * seasonal_hydration)
+            num_entries = random.randint(2, 5)
+            remaining_ml = base_daily_ml
+            for entry_idx in range(num_entries):
+                if entry_idx == num_entries - 1:
+                    portion_ml = remaining_ml
+                else:
+                    portion_ml = int(remaining_ml * random.uniform(0.15, 0.45))
+                    remaining_ml -= portion_ml
+                portion_ml = max(50, portion_ml)
+                WaterIntakeLog.objects.create(
+                    user=user,
+                    recorded_at=random_dt_for_day(day, 7 + entry_idx * 3, min(8 + entry_idx * 4, 22)),
+                    amount_ml=portion_ml,
+                    data_source=random.choices(
+                        ["Manual", "Fitbit", "Apple Watch", "Google Fit"],
+                        weights=[0.25, 0.3, 0.3, 0.15], k=1,
+                    )[0],
+                )
 
             sentiment_score = round(clamp(((energy - stress) / 10.0) + random.uniform(-0.15, 0.15), -1.0, 1.0), 2)
             if sentiment_score > 0.2:
@@ -941,6 +969,7 @@ def maybe_reset_data(reset):
         BurnoutAssessment,
         AIChatSession,
         Appointment,
+        WaterIntakeLog,
         PhysicalActivityMetric,
         SentimentLog,
         BaselineCheckIn,
