@@ -1,0 +1,4 @@
+page,url,performance_score,lcp_ms,cls,tbt_ms,inp_ms,overall_pass,message
+Dashboard Home,http://localhost:5173/,0.54,32922.97,0.0,103.5,0.0,False,
+Sentiment Insights,http://localhost:5173/sentiment-insights,0.54,33016.05,0.0,122.5,0.0,False,
+Community Insights,http://localhost:5173/community-insights,0.54,33070.19,0.0,136.0,0.0,False,

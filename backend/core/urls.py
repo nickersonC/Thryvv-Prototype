@@ -25,13 +25,18 @@ from analytics.views import (
     ParticipationTrendsView,
     SentimentTrendsView,
     CommunityTrendsView,
+    CommunityPostTrendsView,
     EmotionViewSet,
     CompanyViewSet,
     BaselineCheckInViewSet,
     UserProfileViewSet,
     DailyAggregateViewSet,
     BurnoutRiskLevelViewSet,
-    BurnoutAssessmentViewSet
+    BurnoutAssessmentViewSet,
+    MoodProportionsView,
+    CourseCompletionProportionsView,
+    SentimentDistributionView,
+    PhysicalDistributionView,
 )
 
 router = DefaultRouter()
@@ -51,6 +56,11 @@ urlpatterns = [
     path('api/participation-trends/', ParticipationTrendsView.as_view(), name='participation-trends'),
     path('api/sentiment-trends/', SentimentTrendsView.as_view(), name='sentiment-trends'),
     path('api/community-trends/', CommunityTrendsView.as_view(), name='community-trends'),
+    path('api/community-post-trends/', CommunityPostTrendsView.as_view(), name='community-post-trends'),
+    path('api/sentiment-distribution/', SentimentDistributionView.as_view(), name='sentiment-distribution'),
+    path('api/physical-distribution/', PhysicalDistributionView.as_view(), name='physical-distribution'),
     path('api/', include(router.urls)),
     path('api/topics', TopicInterestView.as_view(), name='topics-data'),
+    path('api/mood-proportion-data/', MoodProportionsView.as_view(), name='mood-proportion-data'),
+    path('api/course-completion-proportion-data/', CourseCompletionProportionsView.as_view(), name='course-completion-proportion-data'),
 ]
