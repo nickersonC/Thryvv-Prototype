@@ -30,6 +30,7 @@ from .models import (
     BurnoutRiskLevel,
     BurnoutAssessment,
     PostInteraction,
+    WaterIntakeLog,
 )
 
 from rest_framework import viewsets
@@ -2420,8 +2421,20 @@ class PhysicalDistributionView(APIView):
         ]
         calorie_edges, calorie_labels = self._build_dynamic_calorie_bins(calories_values)
 
-        # No water intake field exists in the current data model; keep metric present with empty counts.
-        water_values = []
+        # Water intake: aggregate multiple daily entries into per-user-day totals.
+        water_filters = {
+            "recorded_at__date__gte": start_date,
+            "recorded_at__date__lte": end_date,
+        }
+        if company:
+            water_filters["user__company"] = company
+
+        water_daily_totals = (
+            WaterIntakeLog.objects.filter(**water_filters)
+            .values("user_id", "recorded_at__date")
+            .annotate(daily_ml=Sum("amount_ml"))
+        )
+        water_values = [int(row["daily_ml"]) for row in water_daily_totals if row["daily_ml"]]
 
         return Response(
             [
@@ -2461,11 +2474,21 @@ class PhysicalDistributionView(APIView):
                     "ml",
                     "#625fa0",
                     water_values,
-                    [0, 500, 1000, 1500, 2000, 2500],
-                    ["0-500", "500-1k", "1k-1.5k", "1.5k-2k", "2k-2.5k"],
-                    None,
-                    None,
-                    "No water intake data source configured yet",
+                    [0, 500, 750, 1000, 1250, 1500, 1750, 2000, 2250, 2500, 3000],
+                    [
+                        "0-500",
+                        "500-750",
+                        "750-1k",
+                        "1k-1.25k",
+                        "1.25-1.5k",
+                        "1.5-1.75k",
+                        "1.75-2k",
+                        "2k-2.25k",
+                        "2.25-2.5k",
+                        "2.5k+",
+                    ],
+                    2000,
+                    "meet 2L goal",
                 ),
                 self._build_metric(
                     "calories",
