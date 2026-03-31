@@ -2838,6 +2838,8 @@ class AIInsightsView(APIView):
 
         start_date = request.data.get("start_date")
         end_date = request.data.get("end_date")
+        prompt_type = request.data.get("prompt_type", "overview")
+        user_message = request.data.get("user_message")
 
         try:
             start = date.fromisoformat(start_date) if start_date else None
@@ -2849,7 +2851,11 @@ class AIInsightsView(APIView):
             )
 
         try:
-            result = generate_insights(company, start, end)
+            result = generate_insights(
+                company, start, end,
+                prompt_type=prompt_type,
+                user_message=user_message,
+            )
         except Exception as e:
             return Response(
                 {"error": f"Insight generation failed: {str(e)}"},

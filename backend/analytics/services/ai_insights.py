@@ -3,7 +3,7 @@ Service layer for AI-powered wellness insights.
 
 Gathers anonymised aggregate data for a single company,
 enforces the >=20 entry anonymity threshold on every metric,
-then sends the data snapshot to OpenAI for analysis.
+then sends the data snapshot to Google Gemini for analysis.
 
 No individual user data ever leaves this module — only counts,
 averages, and proportions are forwarded to the LLM.
@@ -33,6 +33,54 @@ from analytics.models import (
 logger = logging.getLogger(__name__)
 
 ANONYMITY_THRESHOLD = 20
+
+# Keys that are always included regardless of emphasis filtering.
+_CONTEXT_KEYS = {"company_name", "industry", "period", "user_base"}
+
+
+# ---------------------------------------------------------------------------
+# Prompt-type configurations
+# ---------------------------------------------------------------------------
+
+PROMPT_CONFIGS = {
+    "overview": {
+        "system_suffix": (
+            "Focus on a high-level executive summary. Cover all areas briefly "
+            "but highlight the most noteworthy trends and one top-priority action."
+        ),
+        "emphasis_keys": None,  # all metrics
+    },
+    "burnout": {
+        "system_suffix": (
+            "Focus deeply on burnout risk, stress levels, energy trends, and "
+            "sleep quality. Relate community engagement and mood data to burnout "
+            "risk where relevant. Identify root-cause patterns."
+        ),
+        "emphasis_keys": [
+            "burnout", "wellness", "wellness_trend", "sleep", "mood", "sentiment",
+        ],
+    },
+    "risk": {
+        "system_suffix": (
+            "Identify which metric areas are most concerning and need immediate "
+            "attention. Rank areas by risk severity. For each risk area, explain "
+            "the evidence from the data and suggest a mitigation action."
+        ),
+        "emphasis_keys": None,
+    },
+    "priority": {
+        "system_suffix": (
+            "Produce a prioritised action plan. Rank recommendations by expected "
+            "impact and feasibility. Group actions into immediate (this week), "
+            "short-term (this month), and medium-term (this quarter)."
+        ),
+        "emphasis_keys": None,
+    },
+    "freeform": {
+        "system_suffix": "",
+        "emphasis_keys": None,
+    },
+}
 
 
 # ---------------------------------------------------------------------------
@@ -288,6 +336,7 @@ Rules:
 
 Respond with ONLY valid JSON matching this schema (no markdown fences):
 {
+  "text": "2-3 sentence conversational response suitable for a chat bubble",
   "summary": "2-3 sentence executive summary of overall organisational wellbeing",
   "sections": [
     {
@@ -299,6 +348,10 @@ Respond with ONLY valid JSON matching this schema (no markdown fences):
   ]
 }
 
+The "text" field should be a brief, friendly, conversational summary (like you
+are speaking directly to an HR lead). The "summary" field is a more formal
+executive summary displayed in the insights panel.
+
 Include sections for: Energy & Stress, Sleep Quality, Mood & Sentiment,
 Burnout Risk, Community Engagement, and Learning & Development.
 If a data category is null (insufficient data), note it briefly and skip
@@ -306,30 +359,66 @@ detailed analysis for that section.
 """
 
 
-def generate_insights(company, start=None, end=None):
+def _filter_snapshot(snapshot, emphasis_keys):
+    """
+    Keep only the specified metric keys plus always-included context keys.
+    Returns a new dict without mutating the original.
+    """
+    if emphasis_keys is None:
+        return snapshot
+    allowed = _CONTEXT_KEYS | set(emphasis_keys)
+    return {k: v for k, v in snapshot.items() if k in allowed}
+
+
+def generate_insights(company, start=None, end=None, prompt_type="overview", user_message=None):
     """
     Collect anonymised data for *company* and return AI-generated insights.
 
-    Returns a dict with 'summary' and 'sections' keys, or raises on failure.
+    Args:
+        company:      Company model instance.
+        start/end:    Date range (defaults to last 90 days).
+        prompt_type:  One of PROMPT_CONFIGS keys — controls emphasis and system prompt.
+        user_message: Optional free-text question for 'freeform' prompt type.
+
+    Returns a dict with 'text', 'summary', and 'sections' keys, or raises on failure.
     """
     if end is None:
         end = date.today()
     if start is None:
         start = end - timedelta(days=90)
 
+    config = PROMPT_CONFIGS.get(prompt_type, PROMPT_CONFIGS["overview"])
+
     snapshot = collect_company_snapshot(company, start, end)
+    snapshot = _filter_snapshot(snapshot, config["emphasis_keys"])
+
+    # Build the final system instruction with prompt-type-specific suffix.
+    system_instruction = SYSTEM_PROMPT
+    if config["system_suffix"]:
+        system_instruction += f"\n\nAdditional focus: {config['system_suffix']}"
+
+    # Build the user content — snapshot JSON + optional free-text question.
+    contents = json.dumps(snapshot, default=str)
+    if prompt_type == "freeform" and user_message:
+        contents += f"\n\nUser question: {user_message}"
 
     client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
     response = client.models.generate_content(
         model=os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
-        contents=json.dumps(snapshot, default=str),
+        contents=contents,
         config=genai.types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
+            system_instruction=system_instruction,
             temperature=0.3,
             response_mime_type="application/json",
         ),
     )
 
     raw = response.text
-    return json.loads(raw)
+    result = json.loads(raw)
+
+    # Ensure backward compatibility: if the LLM omits the 'text' field, derive it.
+    if "text" not in result:
+        result["text"] = result.get("summary", "Here are the insights for your organisation.")
+
+    return result
