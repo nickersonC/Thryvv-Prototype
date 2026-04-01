@@ -67,6 +67,7 @@ export default function ChatPanel({
             of anonymised wellbeing data across your organisation.
           </p>
           <PromptChips onSelect={handleChipSelect} disabled={isLoading} />
+          <ChatInput onSend={handleFreeText} disabled={isLoading} />
         </div>
       ) : (
         <>

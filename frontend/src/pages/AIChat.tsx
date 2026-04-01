@@ -1,122 +1,159 @@
-import React, { useState } from "react";
-import {
-  fetchAIInsights,
-  type AIInsightsResponse,
-  type InsightSection,
-} from "../services/api/aiInsights.api";
+import { useReducer, useCallback } from "react";
+import { fetchAIInsights } from "../services/api/aiInsights.api";
+import type { ChatMessage, ChatState } from "../types/aiChat";
+import { ChatPanel, InsightPanel } from "../components/AIChat";
 
-const SparkleIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" />
-  </svg>
-);
+/* ── Reducer ────────────────────────────────────────────────────────────── */
 
-const BrainIcon = () => (
-  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-tertiary)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 2a7 7 0 0 0-7 7c0 2.5 1.5 4.5 3 6v3h8v-3c1.5-1.5 3-3.5 3-6a7 7 0 0 0-7-7Z" />
-    <path d="M9 18h6M10 22h4" />
-  </svg>
-);
+type ChatAction =
+  | { type: "ADD_USER_MSG"; text: string }
+  | { type: "SET_LOADING"; value: boolean }
+  | {
+      type: "SET_RESPONSE";
+      text: string;
+      summary: string;
+      sections: ChatMessage["sections"];
+    }
+  | { type: "SET_ERROR"; error: string }
+  | { type: "SET_ACTIVE_INSIGHT"; messageId: string | null };
 
-const SectionCard = ({ section }: { section: InsightSection }) => (
-  <div className="ai-insights__section">
-    <div className="ai-insights__section-header">
-      <span className={`ai-insights__status-dot ai-insights__status-dot--${section.status}`} />
-      <h3 className="ai-insights__section-title">{section.title}</h3>
-    </div>
+function chatReducer(state: ChatState, action: ChatAction): ChatState {
+  switch (action.type) {
+    case "ADD_USER_MSG":
+      return {
+        ...state,
+        error: null,
+        messages: [
+          ...state.messages,
+          {
+            id: `usr-${Date.now()}`,
+            role: "user",
+            text: action.text,
+            timestamp: Date.now(),
+          },
+        ],
+      };
 
-    <p className="ai-insights__label">Key Insights</p>
-    <ul className="ai-insights__list ai-insights__list--insights">
-      {section.insights.map((item, i) => (
-        <li key={i}>{item}</li>
-      ))}
-    </ul>
+    case "SET_LOADING":
+      return { ...state, isLoading: action.value };
 
-    <hr className="ai-insights__divider" />
+    case "SET_RESPONSE": {
+      const msg: ChatMessage = {
+        id: `ast-${Date.now()}`,
+        role: "assistant",
+        text: action.text,
+        summary: action.summary,
+        sections: action.sections,
+        timestamp: Date.now(),
+      };
+      return {
+        ...state,
+        isLoading: false,
+        error: null,
+        messages: [...state.messages, msg],
+        activeInsightMessageId:
+          action.sections && action.sections.length > 0
+            ? msg.id
+            : state.activeInsightMessageId,
+      };
+    }
 
-    <p className="ai-insights__label">Recommendations</p>
-    <ul className="ai-insights__list ai-insights__list--recs">
-      {section.recommendations.map((item, i) => (
-        <li key={i}>{item}</li>
-      ))}
-    </ul>
-  </div>
-);
+    case "SET_ERROR":
+      return { ...state, isLoading: false, error: action.error };
+
+    case "SET_ACTIVE_INSIGHT":
+      return {
+        ...state,
+        activeInsightMessageId:
+          state.activeInsightMessageId === action.messageId
+            ? null
+            : action.messageId,
+      };
+
+    default:
+      return state;
+  }
+}
+
+const initialState: ChatState = {
+  messages: [],
+  isLoading: false,
+  error: null,
+  activeInsightMessageId: null,
+};
+
+/* ── Page component ─────────────────────────────────────────────────────── */
 
 export default function AIChat() {
-  const [data, setData] = useState<AIInsightsResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [state, dispatch] = useReducer(chatReducer, initialState);
 
-  const handleGenerate = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await fetchAIInsights();
-      setData(result);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Something went wrong";
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  };
+  /* Derive the insight panel content from the active message. */
+  const activeMsg = state.messages.find(
+    (m) => m.id === state.activeInsightMessageId,
+  );
+  const panelVisible = !!activeMsg?.sections?.length;
+
+  /* ── Handlers ───────────────────────────────────────────────────────── */
+
+  const handleSendMessage = useCallback(
+    async (text: string, promptType?: string) => {
+      dispatch({ type: "ADD_USER_MSG", text });
+      dispatch({ type: "SET_LOADING", value: true });
+
+      try {
+        const result = await fetchAIInsights({
+          promptType: promptType ?? "freeform",
+          userMessage: text,
+        });
+
+        dispatch({
+          type: "SET_RESPONSE",
+          text: result.text,
+          summary: result.summary,
+          sections: result.sections,
+        });
+      } catch (err: unknown) {
+        const msg =
+          err instanceof Error ? err.message : "Something went wrong";
+        dispatch({ type: "SET_ERROR", error: msg });
+      }
+    },
+    [],
+  );
+
+  const handleSelectMessage = useCallback((messageId: string) => {
+    dispatch({ type: "SET_ACTIVE_INSIGHT", messageId });
+  }, []);
+
+  const handleClosePanel = useCallback(() => {
+    dispatch({ type: "SET_ACTIVE_INSIGHT", messageId: null });
+  }, []);
+
+  /* ── Render ─────────────────────────────────────────────────────────── */
 
   return (
     <div className="page-container">
       <section className="page-title-section">
         <h2 className="page-title">AI Insights</h2>
-        <p style={{ color: "var(--color-text-tertiary)", fontSize: "14px", margin: "4px 0 0" }}>
-          AI-powered analysis of anonymised organisational wellbeing data
-        </p>
       </section>
 
-      <div className="ai-insights__actions">
-        <button
-          className="ai-insights__generate-btn"
-          onClick={handleGenerate}
-          disabled={loading}
-        >
-          <SparkleIcon />
-          {loading ? "Analysing..." : data ? "Regenerate Insights" : "Generate Insights"}
-        </button>
+      <div className="ai-chat">
+        <ChatPanel
+          messages={state.messages}
+          isLoading={state.isLoading}
+          error={state.error}
+          onSendMessage={handleSendMessage}
+          onSelectMessage={handleSelectMessage}
+          activeInsightMessageId={state.activeInsightMessageId}
+        />
+
+        <InsightPanel
+          sections={activeMsg?.sections ?? []}
+          summary={activeMsg?.summary ?? ""}
+          visible={panelVisible}
+          onClose={handleClosePanel}
+        />
       </div>
-
-      {error && <div className="ai-insights__error">{error}</div>}
-
-      {loading && (
-        <div className="ai-insights__loading">
-          <div className="ai-insights__spinner" />
-          <span className="ai-insights__loading-text">
-            Gathering anonymised data and generating insights...
-          </span>
-        </div>
-      )}
-
-      {!loading && !data && !error && (
-        <div className="ai-insights__empty">
-          <div className="ai-insights__empty-icon">
-            <BrainIcon />
-          </div>
-          <h3 className="ai-insights__empty-title">No insights generated yet</h3>
-          <p className="ai-insights__empty-desc">
-            Click the button above to analyse the last 90 days of anonymised
-            wellbeing data across your organisation.
-          </p>
-        </div>
-      )}
-
-      {!loading && data && (
-        <>
-          <div className="ai-insights__summary">{data.summary}</div>
-
-          <div className="ai-insights__sections">
-            {data.sections.map((section, i) => (
-              <SectionCard key={i} section={section} />
-            ))}
-          </div>
-        </>
-      )}
     </div>
   );
 }
