@@ -15,11 +15,16 @@ const readAggregateMetric = (query: any) => ({
   loading: query?.isLoading ?? false,
 });
 
+type WidgetQueryFn<TData = any> = (
+  timeInterval: TimeInterval,
+  context: { instance: { props: Record<string, any> } },
+) => Promise<TData>;
+
 export const statWidget = (
   id: string,
   title: string,
   queryKey: readonly unknown[],
-  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  queryFn: WidgetQueryFn,
   extraDefaults: Record<string, any> = {},
 ): WidgetDefinition => ({
   id,
@@ -36,7 +41,7 @@ export const lineChartWidget = (
   id: string,
   title: string,
   queryKey: readonly unknown[],
-  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  queryFn: WidgetQueryFn,
   extraDefaults: Record<string, any> = {},
 ): WidgetDefinition => ({
   id,
@@ -45,6 +50,7 @@ export const lineChartWidget = (
   mapProps: ({ queryResult }) => ({
     chartData: queryResult?.data?.chartData ?? [],
     segments: queryResult?.data?.segments ?? [],
+    series: queryResult?.data?.series ?? extraDefaults?.series ?? [],
     alertText: queryResult?.data?.alertText,
     loading: queryResult?.isLoading ?? false,
   }),
@@ -58,7 +64,7 @@ export const pieChartWidget = (
   id: string,
   title: string,
   queryKey: readonly unknown[],
-  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  queryFn: WidgetQueryFn,
   extraDefaults: Record<string, any> = {},
 ): WidgetDefinition => ({
   id,
@@ -78,7 +84,7 @@ export const rankedLabelWidget = (
   id: string,
   title: string,
   queryKey: readonly unknown[],
-  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  queryFn: WidgetQueryFn,
   extraDefaults: Record<string, any> = {},
 ): WidgetDefinition => ({
   id,
@@ -98,7 +104,7 @@ export const proportionTrendWidget = (
   id: string,
   title: string,
   queryKey: readonly unknown[],
-  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  queryFn: WidgetQueryFn,
   extraDefaults: Record<string, any> = {},
 ): WidgetDefinition => ({
   id,
@@ -120,7 +126,7 @@ export const histogramWidget = (
   id: string,
   title: string,
   queryKey: readonly unknown[],
-  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  queryFn: WidgetQueryFn,
   extraDefaults: Record<string, any> = {},
 ): WidgetDefinition => ({
   id,

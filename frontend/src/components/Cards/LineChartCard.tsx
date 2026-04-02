@@ -49,11 +49,16 @@ const CustomTooltip = ({
   const colorMap = Object.fromEntries(series.map((s) => [s.key, s.color]));
   const labelMap = Object.fromEntries(series.map((s) => [s.key, s.label]));
 
-  const sorted = series
-    .map((s) => payload.find((entry) => entry.dataKey === s.key))
-    .filter((entry): entry is { dataKey: string; value: number } =>
-      Boolean(entry)
-    );
+  const sorted =
+    series.length > 0
+      ? series
+          .map((s) => payload.find((entry) => entry.dataKey === s.key))
+          .filter((entry): entry is { dataKey: string; value: number } =>
+            Boolean(entry),
+          )
+      : payload.filter((entry): entry is { dataKey: string; value: number } =>
+          Boolean(entry?.dataKey),
+        );
 
   return (
     <div className="custom-tooltip">
@@ -69,7 +74,7 @@ const CustomTooltip = ({
           </span>
           <span
             className="tooltip-val"
-            style={{ color: colorMap[entry.dataKey] }}
+            style={{ color: colorMap[entry.dataKey] ?? "#6b7280" }}
           >
             {entry.value != null
               ? yAxisFormatter
@@ -88,7 +93,7 @@ type LineChartCardProps = {
   subtitle?: string;
   chartData?: ChartDataPoint[];
   segments?: SegmentInfo[];
-  series: SeriesConfig[];
+  series?: SeriesConfig[];
   loading?: boolean;
   alertText?: string | null;
   dataKeyX?: string; // "label" or "month", defaults to "label"
@@ -101,7 +106,7 @@ export default function LineChartCard({
   subtitle = "Chart data",
   chartData = [],
   segments = [],
-  series,
+  series = [],
   loading = false,
   alertText = null,
   dataKeyX = "label",
