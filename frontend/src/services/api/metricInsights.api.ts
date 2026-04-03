@@ -15,6 +15,25 @@ const getInclusiveEndDate = (range: TimeInterval) => {
   return inclusiveEnd;
 };
 
+const hashString = (value: string) => {
+  let hash = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash * 31 + value.charCodeAt(index)) % 100000;
+  }
+  return Math.abs(hash);
+};
+
+const getIntervalSeed = (range: TimeInterval, metric: AggregateMetricKey) =>
+  hashString(
+    `${metric}:${range.granularity}:${range.start.toISOString()}:${range.end.toISOString()}`,
+  );
+
+const clampValue = (value: number, min = 5, max = 98) =>
+  Math.max(min, Math.min(max, value));
+
+const USE_BACKEND_METRIC_INSIGHTS =
+  import.meta.env.VITE_USE_BACKEND_METRIC_INSIGHTS === "true";
+
 export const METRIC_INSIGHT_CONFIGS: Record<
   AggregateMetricKey,
   MetricInsightConfig
@@ -168,9 +187,21 @@ const getMetricConfig = (metric: AggregateMetricKey): MetricInsightConfig => {
 };
 
 const buildMockDistribution = (
+  range: TimeInterval,
   metric: AggregateMetricKey,
 ): MetricDistributionInsight => {
   const config = getMetricConfig(metric);
+  const seed = getIntervalSeed(range, metric);
+  const base = 8 + (seed % 9);
+  const step = 5 + (seed % 7);
+  const offset = seed % 6;
+  const bins = [0, 20, 40, 60, 80];
+  const counts = bins.map((_, index) =>
+    clampValue(base + index * step + ((offset + index * 3) % 5) - 2, 3, 40),
+  );
+  const mean = clampValue(45 + (seed % 25));
+  const median = clampValue(mean - 3 + (seed % 7) - 3);
+  const goalThreshold = clampValue(60 + (seed % 16), 50, 85);
 
   return [
     {
@@ -178,27 +209,40 @@ const buildMockDistribution = (
       label: config.distributionLabel,
       unit: config.unit,
       color: config.color,
-      mean: 62,
-      median: 60,
-      goalThreshold: 70,
+      mean,
+      median,
+      goalThreshold,
       goalLabel: "at target",
-      data: [
-        { bin: "0-20", count: 5, rangeStart: 0 },
-        { bin: "20-40", count: 14, rangeStart: 20 },
-        { bin: "40-60", count: 24, rangeStart: 40 },
-        { bin: "60-80", count: 34, rangeStart: 60 },
-        { bin: "80-100", count: 21, rangeStart: 80 },
-      ],
+      data: bins.map((rangeStart, index) => ({
+        bin: `${rangeStart}-${rangeStart + 20}`,
+        count: counts[index] ?? counts[counts.length - 1] ?? 10,
+        rangeStart,
+      })),
     },
   ];
 };
 
-const buildMockTrend = (metric: AggregateMetricKey): MetricTrendInsight => {
+const buildMockTrend = (
+  range: TimeInterval,
+  metric: AggregateMetricKey,
+): MetricTrendInsight => {
   const config = getMetricConfig(metric);
-  const points = [54, 56, 58, 59, 63, 66, 68];
+  const seed = getIntervalSeed(range, metric);
+  const labelSeed = seed % 11;
+  const points = Array.from({ length: 7 }, (_, index) => {
+    const wave = Math.sin((seed + index * 13) / 9) * 5;
+    const trend = index * (range.granularity === "year" ? 1.4 : 0.8);
+    return clampValue(48 + labelSeed + wave + trend, 10, 96);
+  });
   const latest = points[points.length - 1];
   const previous = points[points.length - 2] ?? latest;
   const delta = latest - previous;
+  const formattedDelta = delta.toFixed(1);
+
+  const labels =
+    range.granularity === "year"
+      ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul"]
+      : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
   return {
     series: [
@@ -209,13 +253,13 @@ const buildMockTrend = (metric: AggregateMetricKey): MetricTrendInsight => {
       },
     ],
     chartData: [
-      { label: "Mon", value: points[0] },
-      { label: "Tue", value: points[1] },
-      { label: "Wed", value: points[2] },
-      { label: "Thu", value: points[3] },
-      { label: "Fri", value: points[4] },
-      { label: "Sat", value: points[5] },
-      { label: "Sun", value: points[6] },
+      { label: labels[0], value: points[0] },
+      { label: labels[1], value: points[1] },
+      { label: labels[2], value: points[2] },
+      { label: labels[3], value: points[3] },
+      { label: labels[4], value: points[4] },
+      { label: labels[5], value: points[5] },
+      { label: labels[6], value: points[6] },
     ],
     segments: [
       {
@@ -223,7 +267,7 @@ const buildMockTrend = (metric: AggregateMetricKey): MetricTrendInsight => {
         label: "Latest vs previous",
         value: latest,
         dir: delta > 0 ? "up" : delta < 0 ? "down" : "flat",
-        change: `${delta > 0 ? "+" : ""}${delta} ${config.unit}`.trim(),
+        change: `${delta > 0 ? "+" : ""}${formattedDelta} ${config.unit}`.trim(),
       },
     ],
     alertText: null,
@@ -277,10 +321,14 @@ export const fetchMetricDistributionInsight = async (
   range: TimeInterval,
   metric: AggregateMetricKey,
 ): Promise<MetricDistributionInsight> => {
+  if (!USE_BACKEND_METRIC_INSIGHTS) {
+    return buildMockDistribution(range, metric);
+  }
+
   try {
     return await fetchMetricDistributionFromBackend(range, metric);
   } catch {
-    return buildMockDistribution(metric);
+    return buildMockDistribution(range, metric);
   }
 };
 
@@ -288,10 +336,14 @@ export const fetchMetricTrendInsight = async (
   range: TimeInterval,
   metric: AggregateMetricKey,
 ): Promise<MetricTrendInsight> => {
+  if (!USE_BACKEND_METRIC_INSIGHTS) {
+    return buildMockTrend(range, metric);
+  }
+
   try {
     return await fetchMetricTrendFromBackend(range, metric);
   } catch {
-    return buildMockTrend(metric);
+    return buildMockTrend(range, metric);
   }
 };
 

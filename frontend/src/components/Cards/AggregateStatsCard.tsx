@@ -1,7 +1,7 @@
 import { Card, Text, Group, Loader } from "@mantine/core";
-import { useNavigate } from "react-router-dom";
 import "../../styles/index.css";
 import { AggregateMetricKey } from "../../types/aggregate";
+import { useInsightsPopup } from "../../context/InsightsPopup.context";
 
 const ICONS = {
   pie: new URL("../../assets/vectors/pie.svg", import.meta.url).href,
@@ -41,11 +41,15 @@ export default function AggregateStatsCard({
   unit = "%",
   insightMetricKey,
 }: AggregateStatsCardProps) {
-  const navigate = useNavigate();
+  const { openInsights: openInsightsPopup } = useInsightsPopup();
+  const formattedValue =
+    value != null
+      ? value.toLocaleString(undefined, { maximumFractionDigits: 2 })
+      : null;
 
-  const openInsights = () => {
+  const handleOpenInsights = () => {
     if (!insightMetricKey) return;
-    navigate(`/insights/${insightMetricKey}`);
+    openInsightsPopup(insightMetricKey);
   };
 
   return (
@@ -57,7 +61,7 @@ export default function AggregateStatsCard({
         className="aggregate-stats-card"
         shadow="xs"
       >
-        <Group align="flex-start" gap="md" mb="md">
+        <Group align="flex-start" gap="md" wrap="nowrap" mb="md">
           <div
             className="aggregate-stats-icon"
             style={{ background: iconBgColour }}
@@ -65,22 +69,35 @@ export default function AggregateStatsCard({
             <img src={ICONS[icon as IconName]} alt={icon} />
           </div>
 
-          <div>
-            <Text size="xs" c="dimmed" fw={600} lh={1} tt="uppercase">
+          <div className="aggregate-stats-copy">
+            <Text size="xs" c="dimmed" fw={600} lh={1.1} tt="uppercase">
               {title}
             </Text>
 
-            <Text component="div" size="32px" fw={700} mt={4} c="#1a3e1a">
+            <div className="aggregate-stats-valueRow">
               {loading ? (
                 <Loader size="sm" />
-              ) : value != null ? (
-                `${value}${unit}`
+              ) : formattedValue != null ? (
+                <>
+                  <span className="aggregate-stats-value">
+                    {formattedValue}
+                    {unit ? (
+                      <span className="aggregate-stats-unit" aria-hidden="true">
+                        {unit}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="aggregate-stats-srText">
+                    {formattedValue}
+                    {unit}
+                  </span>
+                </>
               ) : (
                 <Text size="sm" c="dimmed">
                   No data
                 </Text>
               )}
-            </Text>
+            </div>
           </div>
         </Group>
 
@@ -120,7 +137,7 @@ export default function AggregateStatsCard({
 
         <button
           className="aggregate-stats-link"
-          onClick={openInsights}
+          onClick={handleOpenInsights}
           disabled={!insightMetricKey}
           aria-disabled={!insightMetricKey}
         >

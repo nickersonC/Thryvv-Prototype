@@ -47,6 +47,8 @@ const DashboardLayout = ({ sidebarOpen, setSidebarOpen }) => (
         <Route path="/users" element={<ManageUsers />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <AggregateInsights />{" "}
+      {/* Rendered globally inside the dashboard layout */}
     </main>
   </div>
 );
