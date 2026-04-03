@@ -8,6 +8,7 @@ import {
   WidgetInstance,
   WidgetQuerySpec,
 } from "../../types/widget";
+import { TimeInterval } from "../../types/timeInterval";
 import { DashboardSection } from "../../types/dashboardLayout";
 import { useTimeInterval } from "../../context/TimeInterval.context";
 import { getWidget } from "./widgets/registry";
@@ -58,8 +59,12 @@ const normalizeWidget = (
 export const useDashboardComposition = (
   composition: DashboardComposition,
   overrides?: Record<string, Record<string, any>>,
+  options?: {
+    timeInterval?: TimeInterval;
+  },
 ): DashboardSection[] => {
-  const { timeInterval } = useTimeInterval();
+  const { timeInterval: contextTimeInterval } = useTimeInterval();
+  const timeInterval = options?.timeInterval ?? contextTimeInterval;
 
   // normalize sections
   const normalizedSections = useMemo<NormalizedSection[]>(() => {

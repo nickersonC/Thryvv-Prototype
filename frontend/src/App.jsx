@@ -41,7 +41,6 @@ const DashboardLayout = ({ sidebarOpen, setSidebarOpen }) => (
         <Route path="/sentiments" element={<SentimentsInsights />} />
         <Route path="/community" element={<CommunityInsights />} />
         <Route path="/physical" element={<PhysicalInsights />} />
-        <Route path="/insights/:metricKey" element={<AggregateInsights />} />
         <Route path="/courses" element={<CoursesManagement />} />
         <Route path="/ai-chat" element={<AIChat />} />
         <Route path="/users" element={<ManageUsers />} />
