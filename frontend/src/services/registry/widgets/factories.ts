@@ -5,6 +5,7 @@ import {
   RankedLabelsCard,
   ProportionTrendCard,
   DistributionCard,
+  CourseCompletionCard,
 } from "../../../components/Cards";
 import { WidgetDefinition } from "../../../types/widget";
 import { TimeInterval } from "../../../types/timeInterval";
@@ -137,5 +138,27 @@ export const histogramWidget = (
   layout: {
     gridClass: "full-width-grid",
     style: { gridAutoRows: "600px" },
+  },
+});
+
+export const courseCompletionWidget = (
+  id: string,
+  title: string,
+  queryKey: readonly unknown[],
+  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  extraDefaults: Record<string, any> = {},
+): WidgetDefinition => ({
+  id,
+  component: CourseCompletionCard,
+  query: { queryKey, queryFn },
+  mapProps: ({ queryResult }) => ({
+    topCompleted: queryResult?.data?.topCompleted ?? [],
+    leastCompleted: queryResult?.data?.leastCompleted ?? [],
+    loading: queryResult?.isLoading ?? false,
+  }),
+  defaultProps: {
+    title,
+    subtitle: "Top 3 most & least completed courses",
+    ...extraDefaults,
   },
 });

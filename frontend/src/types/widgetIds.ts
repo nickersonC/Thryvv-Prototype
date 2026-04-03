@@ -34,6 +34,7 @@ export const WIDGET_IDS = [
   "course-completion-distribution",
   "physical-distribution",
   "sentiment-distribution",
+  "course-completion-card",
 ] as const;
 
 export type WidgetId = (typeof WIDGET_IDS)[number];
