@@ -71,9 +71,9 @@ export const fetchCommunityPosters = (range: TimeInterval): Promise<AggregateDat
 export const fetchCommunityTotalPosts = (range: TimeInterval): Promise<AggregateData> =>
   fetchAggregateMetric(range, "community_total_posts", "Total Posts");
 
-export const fetchBPSScore = (range: TimeInterval): Promise<AggregateData> => {
-  return fetchAggregateMetric(range, "engagement_score", "BPS Score");
-};
+export const fetchBPSScore = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "engagement_score", "BPS Score");
+
 export const fetchAvgSteps = (range: TimeInterval): Promise<AggregateData> =>
   fetchAggregateMetric(range, "avg_steps", "Average Steps");
 
@@ -88,7 +88,6 @@ export const fetchEnrollmentRate = (range: TimeInterval): Promise<AggregateData>
 
 export const fetchAverageCompletionTime = (range: TimeInterval): Promise<AggregateData> =>
   fetchAggregateMetric(range, "avg_course_completion_days", "Average Completion Time");
-
 
 export const fetchStepsLogRate = (range: TimeInterval): Promise<AggregateData> =>
   fetchAggregateMetric(range, "steps_log_rate", "Users Who Log Steps");
