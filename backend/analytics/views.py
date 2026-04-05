@@ -12,7 +12,6 @@ from datetime import date, datetime, timedelta
 from dateutil.relativedelta import relativedelta
 from django.core import signing
 from statistics import median
-from django.http import JsonResponse
 
 from .models import (
     CommunityPost,
@@ -2803,6 +2802,8 @@ class CourseCompletionProportionsView(APIView):
         })
 
 class CourseCompletionCardView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
 
     def _resolve_company(self, request):
         auth_header = request.headers.get("Authorization", "")
@@ -2827,7 +2828,7 @@ class CourseCompletionCardView(APIView):
         try:
             company = self._resolve_company(request)
             if not company:
-                return JsonResponse({"error": "Unauthorized"}, status=401)
+                return Response({"error": "Unauthorized"}, status=401)
 
             start_date = request.GET.get("start_date")
             end_date = request.GET.get("end_date")
@@ -2873,13 +2874,13 @@ class CourseCompletionCardView(APIView):
                     for idx, course in enumerate(queryset)
                 ]
 
-            return JsonResponse({
+            return Response({
                 "topCompleted": format_courses(top_courses),
                 "leastCompleted": format_courses(least_courses),
             })
 
         except ValueError as e:
-            return JsonResponse({"error": str(e)}, status=400)
+            return Response({"error": str(e)}, status=400)
 
         except Exception as e:
-            return JsonResponse({"error": "Internal server error"}, status=500)
+            return Response({"error": "Internal server error"}, status=500)
