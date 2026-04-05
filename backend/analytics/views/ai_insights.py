@@ -44,6 +44,7 @@ class AIInsightsView(CompanyResolveMixin, APIView):
         end_date = request.data.get("end_date")
         prompt_type = request.data.get("prompt_type", "overview")
         user_message = request.data.get("user_message")
+        focus_metric = request.data.get("metric_key")
 
         try:
             start = date.fromisoformat(start_date) if start_date else None
@@ -59,6 +60,7 @@ class AIInsightsView(CompanyResolveMixin, APIView):
                 company, start, end,
                 prompt_type=prompt_type,
                 user_message=user_message,
+                focus_metric=focus_metric,
             )
         except Exception as e:
             return Response(

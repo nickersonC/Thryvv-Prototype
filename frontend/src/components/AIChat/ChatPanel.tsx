@@ -60,11 +60,11 @@ export default function ChatPanel({
             </svg>
           </div>
           <h3 className="ai-chat__empty-title">
-            AI Wellness Insights
+            Lesego
           </h3>
           <p className="ai-chat__empty-desc">
-            Ask a question or choose a guided prompt to analyse the last 90 days
-            of anonymised wellbeing data across your organisation.
+            Ask a question or choose a guided prompt to get a quick, relevant
+            snapshot of your anonymised wellbeing data.
           </p>
           <PromptChips onSelect={handleChipSelect} disabled={isLoading} />
           <ChatInput onSend={handleFreeText} disabled={isLoading} />

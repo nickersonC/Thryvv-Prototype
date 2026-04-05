@@ -134,7 +134,7 @@ export default function AIChat() {
   return (
     <div className="page-container">
       <section className="page-title-section">
-        <h2 className="page-title">AI Insights</h2>
+        <h2 className="page-title">Lesego</h2>
       </section>
 
       <div className="ai-chat">
