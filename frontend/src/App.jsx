@@ -61,6 +61,7 @@ function App() {
           path="/login"
           element={isAuthenticated() ? <Navigate to="/" replace /> : <Login />}
         />
+
         <Route
           path="*"
           element={

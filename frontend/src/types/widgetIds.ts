@@ -35,6 +35,7 @@ export const WIDGET_IDS = [
   "course-completion-distribution",
   "physical-distribution",
   "sentiment-distribution",
+  "course-completion-card",
   "metric-insight-distribution",
   "metric-insight-trend",
 ] as const;

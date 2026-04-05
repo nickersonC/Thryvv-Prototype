@@ -451,3 +451,126 @@
   flex: 1;
   min-height: 0;
 }
+
+.course-completion-card {
+  --course-least-accent: #e85d5d;
+  --course-top-pill-bg: color-mix(in srgb, var(--color-green) 12%, transparent);
+  --course-least-pill-bg: color-mix(in srgb, #e85d5d 12%, transparent);
+}
+
+.course-completion-card .course-sections {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 640px) {
+  .course-completion-card .course-sections {
+    grid-template-columns: 1fr;
+  }
+}
+
+.course-section__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.course-section__icon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.course-section__heading {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  font-family: var(--font);
+}
+
+.course-sections__divider {
+  width: 1px;
+  background: var(--color-border);
+  border-radius: 1px;
+}
+
+@media (max-width: 640px) {
+  .course-sections__divider {
+    width: 100%;
+    height: 1px;
+    margin: 0; /* added: resets negative horizontal margin from base rule */
+  }
+}
+
+/* consolidated: sizing set here so variant classes don't need !important overrides */
+.course-completion-card .keyword-item__badge {
+  font-size: 14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.course-item {
+  gap: 10px;
+}
+
+.course-item__name {
+  font-size: 14px; /* removed !important — no competing rule */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.course-item__pill {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font);
+  padding: 3px 9px;
+  border-radius: 20px;
+  letter-spacing: -0.2px;
+}
+
+.course-completion-card .keywords-card__grid {
+  gap: 8px;
+}
+
+.course-completion-card__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 120px;
+  font-size: 14px;
+  color: var(--color-text-tertiary);
+  font-family: var(--font);
+}
+
+/* Variant — top */
+.course-item__badge--top {
+  background: var(--color-green); /* removed !important — specificity sufficient */
+}
+
+.course-item__pill--top {
+  color: var(--color-green);
+  background: var(--course-top-pill-bg);
+}
+
+.course-section__heading--top {
+  color: var(--color-green);
+}
+
+/* Variant — least */
+.course-item__badge--least {
+  background: var(--course-least-accent); /* removed !important — specificity sufficient */
+}
+
+.course-item__pill--least {
+  color: var(--course-least-accent);
+  background: var(--course-least-pill-bg);
+}
+
+.course-section__heading--least {
+  color: var(--course-least-accent);
+}
