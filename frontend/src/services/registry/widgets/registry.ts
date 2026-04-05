@@ -25,6 +25,7 @@ export const widgetRegistry: Record<WidgetId, WidgetDefinition> = {
   "avg-steps-stat": widgetDefinitions.avgStepsStatWidget,
   "steps-log-rate-stat": widgetDefinitions.stepsLogRateStatWidget,
   "avg-calories-stat": widgetDefinitions.avgCaloriesStatWidget,
+  "avg-water-intake-stat": widgetDefinitions.avgWaterIntakeStatWidget,
   "course-enrollment-rate-stat":
     widgetDefinitions.courseEnrollmentRateStatWidget,
   "avg-course-progress-stat": widgetDefinitions.avgCourseProgressStatWidget,

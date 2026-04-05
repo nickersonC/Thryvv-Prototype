@@ -100,6 +100,7 @@ class AggregateStatsView(APIView):
         "total_steps",
         "avg_steps",
         "avg_calories",
+        "avg_water_intake",
         "course_completion",
         "course_enrollment_rate",
         "avg_course_completion_days",
@@ -465,6 +466,28 @@ class AggregateStatsView(APIView):
             avg=Avg("calories_burned")
         )
         return result["avg"]
+    
+    def _avg_water_intake(self, company, start: date, end: date):
+        """
+        Average daily water intake in millilitres from WaterIntakeLog.
+        """
+        filters = {
+            "recorded_at__date__gte": start,
+            "recorded_at__date__lte": end,
+        }
+        if company:
+            filters["user__company"] = company
+        
+        daily_totals = (
+            WaterIntakeLog.objects.filter(**filters)
+            .values("user_id", "recorded_at__date")
+            .annotate(daily_ml=Sum("amount_ml"))
+        )
+
+        values = [row["daily_ml"] for row in daily_totals if row["daily_ml"]]
+        if not values:
+            return None
+        return round(sum(values) / len(values))
 
     # -----------------------------------------------------------------------
     # Course Management
@@ -568,6 +591,7 @@ class AggregateStatsView(APIView):
         "total_steps": _total_steps,
         "avg_steps": _avg_steps,
         "avg_calories": _avg_calories,
+        "avg_water_intake": _avg_water_intake,
         "course_completion": _course_completion,
         "course_enrollment_rate": _course_enrollment_rate,
         "avg_course_completion_days": _course_avg_completion_days,
