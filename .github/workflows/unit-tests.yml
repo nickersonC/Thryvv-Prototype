@@ -49,6 +49,15 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Set environment variables
+        run: |
+          echo "SECRET_KEY=test" >> $GITHUB_ENV
+          echo "DB_NAME=test_db" >> $GITHUB_ENV
+          echo "DB_USER=postgres" >> $GITHUB_ENV
+          echo "DB_PASSWORD=postgres" >> $GITHUB_ENV
+          echo "DB_HOST=localhost" >> $GITHUB_ENV
+          echo "DB_PORT=5432" >> $GITHUB_ENV
+
       - name: Install dependencies
         run:
           pip install -r requirements.txt
