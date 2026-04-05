@@ -1,5 +1,3 @@
-from tracemalloc import start
-
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -12,6 +10,7 @@ from datetime import date, datetime, timedelta
 from dateutil.relativedelta import relativedelta
 from django.core import signing
 from statistics import median
+import math
 
 from .models import (
     CommunityPost,
@@ -31,6 +30,7 @@ from .models import (
     BurnoutAssessment,
     PostInteraction,
     Course,
+    WaterIntakeLog,
 )
 
 from rest_framework import viewsets
@@ -100,6 +100,7 @@ class AggregateStatsView(APIView):
         "total_steps",
         "avg_steps",
         "avg_calories",
+        "avg_water_intake",
         "course_completion",
         "course_enrollment_rate",
         "avg_course_completion_days",
@@ -465,6 +466,28 @@ class AggregateStatsView(APIView):
             avg=Avg("calories_burned")
         )
         return result["avg"]
+    
+    def _avg_water_intake(self, company, start: date, end: date):
+        """
+        Average daily water intake in millilitres from WaterIntakeLog.
+        """
+        filters = {
+            "recorded_at__date__gte": start,
+            "recorded_at__date__lte": end,
+        }
+        if company:
+            filters["user__company"] = company
+        
+        daily_totals = (
+            WaterIntakeLog.objects.filter(**filters)
+            .values("user_id", "recorded_at__date")
+            .annotate(daily_ml=Sum("amount_ml"))
+        )
+
+        values = [row["daily_ml"] for row in daily_totals if row["daily_ml"]]
+        if not values:
+            return None
+        return round(sum(values) / len(values))
 
     # -----------------------------------------------------------------------
     # Course Management
@@ -568,6 +591,7 @@ class AggregateStatsView(APIView):
         "total_steps": _total_steps,
         "avg_steps": _avg_steps,
         "avg_calories": _avg_calories,
+        "avg_water_intake": _avg_water_intake,
         "course_completion": _course_completion,
         "course_enrollment_rate": _course_enrollment_rate,
         "avg_course_completion_days": _course_avg_completion_days,
@@ -719,6 +743,10 @@ class BurnoutRiskSummaryView(APIView):
                 return Company.objects.filter(id=company_id).first()
             except Exception:
                 pass
+
+        if hasattr(request, "user") and hasattr(request.user, "company"):
+            return request.user.company
+
         return None
 
     @staticmethod
@@ -886,6 +914,10 @@ class ParticipationTrendsView(APIView):
                 return Company.objects.filter(id=company_id).first()
             except Exception:
                 pass
+
+        if hasattr(request, "user") and hasattr(request.user, "company"):
+            return request.user.company
+
         return None
 
     @staticmethod
@@ -2421,8 +2453,20 @@ class PhysicalDistributionView(APIView):
         ]
         calorie_edges, calorie_labels = self._build_dynamic_calorie_bins(calories_values)
 
-        # No water intake field exists in the current data model; keep metric present with empty counts.
-        water_values = []
+        # Water intake: aggregate multiple daily entries into per-user-day totals.
+        water_filters = {
+            "recorded_at__date__gte": start_date,
+            "recorded_at__date__lte": end_date,
+        }
+        if company:
+            water_filters["user__company"] = company
+
+        water_daily_totals = (
+            WaterIntakeLog.objects.filter(**water_filters)
+            .values("user_id", "recorded_at__date")
+            .annotate(daily_ml=Sum("amount_ml"))
+        )
+        water_values = [int(row["daily_ml"]) for row in water_daily_totals if row["daily_ml"]]
 
         return Response(
             [
@@ -2462,11 +2506,21 @@ class PhysicalDistributionView(APIView):
                     "ml",
                     "#625fa0",
                     water_values,
-                    [0, 500, 1000, 1500, 2000, 2500],
-                    ["0-500", "500-1k", "1k-1.5k", "1.5k-2k", "2k-2.5k"],
-                    None,
-                    None,
-                    "No water intake data source configured yet",
+                    [0, 500, 750, 1000, 1250, 1500, 1750, 2000, 2250, 2500, 3000],
+                    [
+                        "0-500",
+                        "500-750",
+                        "750-1k",
+                        "1k-1.25k",
+                        "1.25-1.5k",
+                        "1.5-1.75k",
+                        "1.75-2k",
+                        "2k-2.25k",
+                        "2.25-2.5k",
+                        "2.5k+",
+                    ],
+                    2000,
+                    "meet 2L goal",
                 ),
                 self._build_metric(
                     "calories",
@@ -2507,199 +2561,6 @@ class CourseCompletionProportionsView(APIView):
             raise ValueError(f"{name} must be YYYY-MM-DD")
 
     def get(self, request):
-        raw_start = request.query_params.get(
-            'start_date') or request.query_params.get('start')
-        raw_end = request.query_params.get(
-            'end_date') or request.query_params.get('end')
-        granularity = (request.query_params.get(
-            'granularity') or 'month').strip().lower()
-
-        if not raw_start or not raw_end:
-            return Response(
-                {'error': 'start_date and end_date are required'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if granularity not in ('week', 'month', 'year'):
-            return Response(
-                {'error': 'granularity must be one of: week, month, year'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        try:
-            start_date = self._parse_date(raw_start, 'start_date')
-            end_date = self._parse_date(raw_end, 'end_date')
-        except ValueError as exc:
-            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-
-        if start_date > end_date:
-            return Response(
-                {'error': 'start_date must be on or before end_date'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        company = self._resolve_company(request)
-
-        period_field = TruncMonth if granularity == 'year' else TruncDay
-
-        def label_for_period(period_date):
-            if granularity == 'year':
-                return period_date.strftime('%b')
-            if granularity == 'week':
-                return period_date.strftime('%a')
-            return period_date.strftime('%d %b')
-
-        def build_periods():
-            periods = []
-            if granularity == 'year':
-                cursor = start_date.replace(day=1)
-                stop = end_date.replace(day=1)
-                while cursor <= stop:
-                    periods.append(cursor)
-                    cursor = (cursor + relativedelta(months=1)).replace(day=1)
-                return periods
-            cursor = start_date
-            while cursor <= end_date:
-                periods.append(cursor)
-                cursor = cursor + timedelta(days=1)
-            return periods
-
-        periods = build_periods()
-
-        # --- Query: posts ---
-        post_filters = {
-            'created_at__date__gte': start_date,
-            'created_at__date__lte': end_date,
-        }
-        if company:
-            post_filters['user__company'] = company
-
-        post_rows = (
-            CommunityPost.objects.filter(**post_filters)
-            .annotate(period=period_field('created_at'))
-            .values('period')
-            .annotate(total=Count('id'))
-            .order_by('period')
-        )
-
-        # --- Query: interactions (views vs comments/likes) ---
-        interaction_filters = {
-            'created_at__date__gte': start_date,
-            'created_at__date__lte': end_date,
-        }
-        if company:
-            interaction_filters['user__company'] = company
-
-        interaction_rows = (
-            PostInteraction.objects.filter(**interaction_filters)
-            .annotate(period=period_field('created_at'))
-            .values('period', 'interaction_type')
-            .annotate(total=Count('id'))
-            .order_by('period')
-        )
-
-        def normalize_period(value):
-            if hasattr(value, 'date'):
-                return value.date()
-            return value
-
-        # Index results by period
-        posts_by_period = {}
-        for row in post_rows:
-            posts_by_period[normalize_period(row['period'])] = row['total']
-
-        views_by_period = {}
-        engagements_by_period = {}
-        for row in interaction_rows:
-            p = normalize_period(row['period'])
-            itype = (row['interaction_type'] or '').lower()
-            if itype == 'view':
-                views_by_period[p] = views_by_period.get(p, 0) + row['total']
-            else:
-                engagements_by_period[p] = engagements_by_period.get(
-                    p, 0) + row['total']
-
-        # --- Build raw counts and find max for normalisation ---
-        raw_data = []
-        for period in periods:
-            posts_count = posts_by_period.get(period, 0)
-            views_count = views_by_period.get(period, 0)
-            engagements_count = engagements_by_period.get(period, 0)
-            total_entries = posts_count + views_count + engagements_count
-
-            raw_data.append({
-                'label': label_for_period(period),
-                'posts': posts_count,
-                'views': views_count,
-                'commentsLikes': engagements_count,
-                'totalEntries': total_entries,
-            })
-
-        max_views = max((d['views'] for d in raw_data), default=0)
-        max_engagements = max((d['commentsLikes']
-                              for d in raw_data), default=0)
-        max_posts = max((d['posts'] for d in raw_data), default=0)
-
-        def to_percent(value, max_value):
-            if max_value <= 0:
-                return 0
-            return round((value / max_value) * 100)
-
-        # --- Normalise to percentages with anonymity threshold ---
-        chart_data = []
-        for d in raw_data:
-            if d['totalEntries'] < self.ANONYMITY_THRESHOLD:
-                chart_data.append({
-                    'label': d['label'],
-                    'views': None,
-                    'commentsLikes': None,
-                    'posts': None,
-                })
-            else:
-                chart_data.append({
-                    'label': d['label'],
-                    'views': to_percent(d['views'], max_views),
-                    'commentsLikes': to_percent(d['commentsLikes'], max_engagements),
-                    'posts': to_percent(d['posts'], max_posts),
-                })
-
-        def compute_segment(key, display_label):
-            values = [pt[key] for pt in chart_data if pt[key] is not None]
-            latest = values[-1] if values else 0
-            previous = values[-2] if len(values) > 1 else latest
-            delta = latest - previous
-            return {
-                'key': key,
-                'label': display_label,
-                'value': latest,
-                'dir': 'up' if delta > 0 else ('down' if delta < 0 else 'flat'),
-                'change': f"{'+' if delta >= 0 else ''}{delta}%",
-            }
-
-        segments = [
-            compute_segment('views', 'Views'),
-            compute_segment('commentsLikes', 'Comments / Likes'),
-            compute_segment('posts', 'Posts'),
-        ]
-
-        suppressed = sum(
-            1 for pt in chart_data
-            if pt['views'] is None and pt['commentsLikes'] is None and pt['posts'] is None
-        )
-        alert_text = None
-        if suppressed > 0:
-            alert_text = f'{suppressed} period(s) hidden — fewer than {self.ANONYMITY_THRESHOLD} entries'
-
-        return Response({
-            'chart_data': chart_data,
-            'segments': segments,
-            'alert_text': alert_text,
-        })
-
-    def _parse_date(self, value):
-        return datetime.strptime(value, "%Y-%m-%d").date()
-
-    def get(self, request):
         raw_start = request.query_params.get("start_date") or request.query_params.get(
             "start"
         )
@@ -2714,8 +2575,11 @@ class CourseCompletionProportionsView(APIView):
                 {"error": "start_date and end_date are required"}, status=400
             )
 
-        start_date = self._parse_date(raw_start)
-        end_date = self._parse_date(raw_end)
+        try:
+            start_date = self._parse_date(raw_start, "start_date")
+            end_date = self._parse_date(raw_end, "end_date")
+        except ValueError as exc:
+            return Response({"error": str(exc)}, status=400)
 
         company = self._resolve_company(request)
 
@@ -2726,7 +2590,12 @@ class CourseCompletionProportionsView(APIView):
         if company:
             qs = qs.filter(user__company=company)
 
-        period_field = TruncMonth if granularity == "year" else TruncDay
+        # Aggregate at weekly level for week/month views to avoid sparse daily data.
+        # Course enrollments are infrequent so daily bucketing produces mostly empty rows.
+        if granularity == "year":
+            period_field = TruncMonth
+        else:
+            period_field = TruncDay
 
         rows = (
             qs.annotate(
@@ -2746,6 +2615,7 @@ class CourseCompletionProportionsView(APIView):
         def normalize(p):
             return p.date() if hasattr(p, "date") else p
 
+        # Build weekly period buckets for week/month granularity
         periods = []
         cursor = start_date
         if granularity == "year":
@@ -2754,19 +2624,33 @@ class CourseCompletionProportionsView(APIView):
             while cursor <= end_cursor:
                 periods.append(cursor)
                 cursor = (cursor + timedelta(days=32)).replace(day=1)
-        else:
+            fmt = "%b %Y"
+        elif granularity == "month":
+            while cursor <= end_date:
+                periods.append(cursor)
+                cursor += timedelta(days=7)
+            fmt = "%d %b"
+        else:  # week
             while cursor <= end_date:
                 periods.append(cursor)
                 cursor += timedelta(days=1)
+            fmt = "%a"
 
+        # Map raw daily/monthly rows into (possibly weekly) buckets
         buckets = {p: {"low": 0, "moderate": 0, "high": 0} for p in periods}
 
         for r in rows:
-            period = normalize(r["period"])
+            raw_period = normalize(r["period"])
             segment = r["segment"]
-            if period not in buckets:
-                continue
-            buckets[period][segment] += r["total"]
+            # Find the bucket this raw period falls into
+            target = periods[0]
+            for p in periods:
+                if p <= raw_period:
+                    target = p
+                else:
+                    break
+            if target in buckets:
+                buckets[target][segment] += r["total"]
 
         chart_data = []
         for p in periods:
@@ -2774,7 +2658,7 @@ class CourseCompletionProportionsView(APIView):
             total = sum(values.values()) or 1
             chart_data.append(
                 {
-                    "month": p.strftime("%b %Y" if granularity == "year" else "%d %b"),
+                    "month": p.strftime(fmt),
                     "low": round(values["low"] / total * 100),
                     "moderate": round(values["moderate"] / total * 100),
                     "high": round(values["high"] / total * 100),
@@ -2794,9 +2678,9 @@ class CourseCompletionProportionsView(APIView):
         return Response({
             "chart_data": chart_data,
             "segments": [
-                {"key": "low", "label": "67–100%", "value": 0},
-                {"key": "moderate", "label": "34–66%", "value": 0},
-                {"key": "high", "label": "0–33%", "value": 0},
+                {"key": "low", "label": "67-100%", "value": 0},
+                {"key": "moderate", "label": "34-66%", "value": 0},
+                {"key": "high", "label": "0-33%", "value": 0},
             ],
             "alert_text": alert_text
         })
@@ -2804,6 +2688,31 @@ class CourseCompletionProportionsView(APIView):
 class CourseCompletionCardView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+
+
+# =====================================================================
+# Aggregate Insight Views  (distribution + trend per metric)
+# =====================================================================
+
+class _AggregateInsightBase(APIView):
+    """Shared helpers for distribution and trend insight endpoints."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    ANONYMITY_THRESHOLD = 20
+
+    # Course metrics can have much smaller per-window samples than wellness logs.
+    # Use a lower threshold so insights remain visible while preserving basic anonymity.
+    METRIC_ANONYMITY_THRESHOLDS = {
+        "course_completion": 1,
+        "course_enrollment_rate": 1,
+        "avg_course_progress": 1,
+        "avg_course_completion_days": 1,
+    }
+
+    def _anonymity_threshold_for_metric(self, metric):
+        return self.METRIC_ANONYMITY_THRESHOLDS.get(metric, self.ANONYMITY_THRESHOLD)
 
     def _resolve_company(self, request):
         auth_header = request.headers.get("Authorization", "")
@@ -2884,3 +2793,556 @@ class CourseCompletionCardView(APIView):
 
         except Exception as e:
             return Response({"error": "Internal server error"}, status=500)
+
+        if hasattr(request, "user") and hasattr(request.user, "company"):
+            return request.user.company
+
+        return None
+
+    @staticmethod
+    def _parse_date(value, name):
+        try:
+            return datetime.strptime(value, "%Y-%m-%d").date()
+        except (ValueError, TypeError):
+            raise ValueError(f"{name} must be YYYY-MM-DD")
+
+    def _validate_params(self, request):
+        raw_start = request.query_params.get("start_date")
+        raw_end = request.query_params.get("end_date")
+        granularity = (request.query_params.get("granularity") or "week").strip().lower()
+        metric = (request.query_params.get("metric") or "").strip()
+
+        if not raw_start or not raw_end:
+            return None, "start_date and end_date are required"
+        if granularity not in ("week", "month", "year"):
+            return None, "granularity must be one of: week, month, year"
+        if metric not in self.SUPPORTED_METRICS:
+            return None, f"metric must be one of: {', '.join(sorted(self.SUPPORTED_METRICS))}"
+
+        try:
+            start = self._parse_date(raw_start, "start_date")
+            end = self._parse_date(raw_end, "end_date")
+        except ValueError as exc:
+            return None, str(exc)
+
+        if start > end:
+            return None, "start_date must be on or before end_date"
+
+        company = self._resolve_company(request)
+        return {"start": start, "end": end, "granularity": granularity,
+                "metric": metric, "company": company}, None
+
+    # -- Per-user value extractors ----------------------------------------
+    # Each returns a list of floats (one per user) for the given window.
+
+    SUPPORTED_METRICS = AggregateStatsView.SUPPORTED_METRICS
+
+    METRIC_CONFIG = {
+        "engagement_score":  {"unit": "%",     "label": "Engagement",       "color": "#79E0C8", "goal": 70},
+        "overall_mood":      {"unit": "/10",   "label": "Mood",             "color": "#8A86E1", "goal": 7},
+        "active_users":      {"unit": "",      "label": "Check-ins per User","color": "#6DCDB3", "goal": None},
+        "course_completion": {"unit": "%",     "label": "Completion Rate",  "color": "#6DCDB3", "goal": 75},
+        "avg_steps":         {"unit": "",      "label": "Steps",             "color": "#79E0C8", "goal": 8000},
+        "total_steps":       {"unit": "",      "label": "Steps",             "color": "#79E0C8", "goal": None},
+        "steps_count":       {"unit": "",      "label": "Steps",             "color": "#6DCDB3", "goal": 8000},
+        "steps_log_rate":    {"unit": "",      "label": "Logs per User",    "color": "#79E0C8", "goal": None},
+        "avg_calories":      {"unit": "kCal",  "label": "Calories",         "color": "#E65889", "goal": 400},
+        "tracker_log_rate":  {"unit": "",      "label": "Check-ins per User","color": "#79E0C8", "goal": None},
+        "avg_wellness":      {"unit": "/100",  "label": "Wellness",         "color": "#E65889", "goal": 65},
+        "avg_energy":        {"unit": "/10",   "label": "Energy",           "color": "#79E0C8", "goal": 6},
+        "avg_sleep":         {"unit": "hrs",   "label": "Sleep",             "color": "#8A86E1", "goal": 7},
+        "community_visitors":    {"unit": "%", "label": "Visitors",         "color": "#79E0C8", "goal": 50},
+        "community_engagement":  {"unit": "%", "label": "Engagement",       "color": "#8A86E1", "goal": 40},
+        "community_posters":     {"unit": "%", "label": "Posters",          "color": "#E65889", "goal": 30},
+        "community_total_posts": {"unit": "",  "label": "Posts",             "color": "#E65889", "goal": None},
+        "course_enrollment_rate":    {"unit": "",     "label": "Enrollments per User", "color": "#79E0C8", "goal": None},
+        "avg_course_progress":       {"unit": "%",    "label": "Progress",        "color": "#8A86E1", "goal": 60},
+        "avg_course_completion_days": {"unit": "days", "label": "Completion Time", "color": "#E65889", "goal": None},
+    }
+
+    def _per_user_values(self, metric, company, start, end):
+        """Return a list of per-user aggregate values for the window."""
+        co_filter = {"user__company": company} if company else {}
+
+        if metric in ("engagement_score",):
+            qs = DailyWellnessMetric.objects.filter(
+                date__gte=start, date__lte=end,
+                **({"company": company} if company else {}),
+            ).values("date").annotate(val=Avg("engagement_score"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("overall_mood",):
+            qs = BaselineCheckIn.objects.filter(
+                checkin_timestamp__date__gte=start, checkin_timestamp__date__lte=end,
+                stress_level__isnull=False, **co_filter,
+            ).values("user_id").annotate(val=Avg("stress_level"))
+            return [round(10 - r["val"], 2) for r in qs if r["val"] is not None]
+
+        if metric in ("avg_wellness",):
+            qs = BaselineCheckIn.objects.filter(
+                checkin_timestamp__date__gte=start, checkin_timestamp__date__lte=end,
+                energy_level__isnull=False, stress_level__isnull=False, **co_filter,
+            ).values("user_id").annotate(
+                avg_e=Avg("energy_level"), avg_s=Avg("stress_level"),
+            )
+            return [round((r["avg_e"] * 3.5) + ((10 - r["avg_s"]) * 3.5) + 30, 2)
+                    for r in qs if r["avg_e"] is not None]
+
+        if metric in ("avg_energy",):
+            qs = BaselineCheckIn.objects.filter(
+                checkin_timestamp__date__gte=start, checkin_timestamp__date__lte=end,
+                energy_level__isnull=False, **co_filter,
+            ).values("user_id").annotate(val=Avg("energy_level"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("avg_sleep",):
+            qs = PhysicalActivityMetric.objects.filter(
+                recorded_at__date__gte=start, recorded_at__date__lte=end,
+                sleep_minutes__isnull=False, **co_filter,
+            ).values("user_id").annotate(val=Avg("sleep_minutes"))
+            return [round(r["val"] / 60, 1) for r in qs if r["val"] is not None]
+
+        if metric in ("avg_steps", "steps_count"):
+            qs = PhysicalActivityMetric.objects.filter(
+                recorded_at__date__gte=start, recorded_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Avg("steps_count"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("avg_calories",):
+            qs = PhysicalActivityMetric.objects.filter(
+                recorded_at__date__gte=start, recorded_at__date__lte=end,
+                calories_burned__isnull=False, **co_filter,
+            ).values("user_id").annotate(val=Avg("calories_burned"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("avg_course_progress",):
+            qs = UserCourseEnrollment.objects.filter(
+                enrolled_at__date__gte=start, enrolled_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Avg("progress_percent"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("avg_course_completion_days",):
+            enrollments = UserCourseEnrollment.objects.filter(
+                enrolled_at__date__gte=start, enrolled_at__date__lte=end,
+                status="Completed", completed_at__isnull=False, **co_filter,
+            )
+            return [
+                (e.completed_at.date() - e.enrolled_at.date()).days
+                for e in enrollments
+            ]
+
+        if metric in ("course_completion",):
+            # Per-user completion percentage (courses completed / courses enrolled)
+            qs = UserCourseEnrollment.objects.filter(
+                enrolled_at__date__gte=start, enrolled_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(
+                total=Count("id"),
+                completed=Count(Case(When(status="Completed", then=1))),
+            )
+            return [round(r["completed"] / r["total"] * 100, 1)
+                    for r in qs if r["total"] > 0]
+
+        if metric in ("course_enrollment_rate",):
+            # Per-user enrollment count
+            qs = UserCourseEnrollment.objects.filter(
+                enrolled_at__date__gte=start, enrolled_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("active_users",):
+            # Per-user checkin count (activity level)
+            qs = BaselineCheckIn.objects.filter(
+                checkin_timestamp__date__gte=start, checkin_timestamp__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("tracker_log_rate",):
+            # Per-user checkin count
+            qs = BaselineCheckIn.objects.filter(
+                checkin_timestamp__date__gte=start, checkin_timestamp__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("steps_log_rate",):
+            # Per-user physical log count
+            qs = PhysicalActivityMetric.objects.filter(
+                recorded_at__date__gte=start, recorded_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("total_steps",):
+            # Per-user total steps
+            qs = PhysicalActivityMetric.objects.filter(
+                recorded_at__date__gte=start, recorded_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Sum("steps_count"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("community_visitors", "community_engagement"):
+            # Per-user interaction count
+            qs = PostInteraction.objects.filter(
+                created_at__date__gte=start, created_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("community_posters",):
+            # Per-user post count
+            qs = CommunityPost.objects.filter(
+                created_at__date__gte=start, created_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("community_total_posts",):
+            # Per-user post count (same underlying data)
+            qs = CommunityPost.objects.filter(
+                created_at__date__gte=start, created_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        return []
+
+    @staticmethod
+    def _nice_step(raw_step, min_step=1.0):
+        """Round a raw step to human-friendly powers (1/2/5 * 10^n)."""
+        raw_step = max(float(raw_step), float(min_step))
+        power = math.floor(math.log10(raw_step))
+        base = 10 ** power
+        scaled = raw_step / base
+        if scaled <= 1:
+            nice = 1
+        elif scaled <= 2:
+            nice = 2
+        elif scaled <= 5:
+            nice = 5
+        else:
+            nice = 10
+        return max(nice * base, float(min_step))
+
+    @staticmethod
+    def _fmt_bin_number(value, step):
+        """Format bin labels with precision that matches the step size."""
+        if step >= 10:
+            return str(int(round(value)))
+        if step >= 1:
+            return f"{value:.0f}"
+        if step >= 0.1:
+            return f"{value:.1f}".rstrip("0").rstrip(".")
+        return f"{value:.2f}".rstrip("0").rstrip(".")
+
+    def _build_bins(self, values, metric):
+        """Produce adaptive histogram bins based on the current dataset."""
+        if not values:
+            return [], 0, 0
+
+        cleaned = [float(v) for v in values if v is not None]
+        if not cleaned:
+            return [], 0, 0
+
+        cfg = self.METRIC_CONFIG.get(metric, {})
+        unit = cfg.get("unit", "")
+        min_v, max_v = min(cleaned), max(cleaned)
+        bucket_count = 5
+
+        # Keep known bounded scales bounded while still adapting to observed range.
+        bounded_ranges = {
+            "/10": (0.0, 10.0),
+            "/100": (0.0, 100.0),
+            "%": (0.0, 100.0),
+            "hrs": (0.0, 24.0),
+        }
+
+        if unit in ("kCal",):
+            min_step = 50.0
+        elif metric in ("avg_steps", "steps_count", "total_steps"):
+            min_step = 100.0
+        elif unit in ("days",):
+            min_step = 1.0
+        elif unit in ("/10",):
+            min_step = 0.5
+        elif unit in ("/100", "%"):
+            min_step = 5.0
+        elif unit in ("hrs",):
+            min_step = 0.5
+        else:
+            min_step = 1.0
+
+        span = max(max_v - min_v, min_step)
+        pad = max(span * 0.08, min_step)
+
+        if unit in bounded_ranges:
+            natural_min, natural_max = bounded_ranges[unit]
+            low = max(natural_min, min_v - pad)
+            high = min(natural_max, max_v + pad)
+            if high <= low:
+                high = min(natural_max, low + min_step)
+        else:
+            low = min_v - pad
+            high = max_v + pad
+            if min_v >= 0:
+                low = max(0.0, low)
+
+        step = self._nice_step((high - low) / bucket_count, min_step=min_step)
+        low = math.floor(low / step) * step
+        high = math.ceil(high / step) * step
+
+        edges = [low + i * step for i in range(bucket_count + 1)]
+        if max_v > edges[-1]:
+            edges[-1] = math.ceil(max_v / step) * step
+
+        bins = []
+        for i in range(len(edges) - 1):
+            lo = edges[i]
+            hi = edges[i + 1]
+            is_last = i == len(edges) - 2
+            if is_last:
+                count = sum(1 for v in cleaned if lo <= v <= hi)
+            else:
+                count = sum(1 for v in cleaned if lo <= v < hi)
+
+            lo_label = self._fmt_bin_number(lo, step)
+            hi_label = self._fmt_bin_number(hi, step)
+            bins.append({
+                "bin": f"{lo_label}-{hi_label}",
+                "count": count,
+                "rangeStart": round(lo, 2),
+            })
+
+        mean_v = round(sum(cleaned) / len(cleaned), 1)
+        median_v = round(float(median(sorted(cleaned))), 1)
+        return bins, mean_v, median_v
+
+
+class AggregateInsightDistributionView(_AggregateInsightBase):
+    """
+    GET /api/aggregate-insights/distribution/?metric=...&start_date=...&end_date=...&granularity=...
+
+    Returns a histogram distribution of per-user values for the metric.
+    Shape: [ { key, label, unit, color, mean, median, goalThreshold, goalLabel, data: [{bin, count, rangeStart}] } ]
+    """
+
+    def get(self, request):
+        params, err = self._validate_params(request)
+        if err:
+            return Response({"error": err}, status=status.HTTP_400_BAD_REQUEST)
+
+        metric = params["metric"]
+        values = self._per_user_values(metric, params["company"], params["start"], params["end"])
+        threshold = self._anonymity_threshold_for_metric(metric)
+
+        if len(values) < threshold:
+            cfg = self.METRIC_CONFIG.get(metric, {})
+            return Response([{
+                "key": metric,
+                "label": cfg.get("label", metric),
+                "unit": cfg.get("unit", ""),
+                "color": cfg.get("color", "#79E0C8"),
+                "mean": 0,
+                "median": 0,
+                "goalThreshold": cfg.get("goal"),
+                "goalLabel": "at target",
+                "alertText": f"Fewer than {threshold} data points — hidden for anonymity",
+                "data": [],
+            }])
+
+        bins, mean_v, median_v = self._build_bins(values, metric)
+        cfg = self.METRIC_CONFIG.get(metric, {})
+
+        return Response([{
+            "key": metric,
+            "label": cfg.get("label", metric),
+            "unit": cfg.get("unit", ""),
+            "color": cfg.get("color", "#79E0C8"),
+            "mean": mean_v,
+            "median": median_v,
+            "goalThreshold": cfg.get("goal"),
+            "goalLabel": "at target",
+            "data": bins,
+        }])
+
+
+class AggregateInsightTrendView(_AggregateInsightBase):
+    """
+    GET /api/aggregate-insights/trend/?metric=...&start_date=...&end_date=...&granularity=...
+
+    Returns a time-series of the metric's aggregate value over the period.
+    Shape: { chartData: [{label, value}], series: [{key, label, color}],
+             segments: [{key, label, value, dir, change}], alertText }
+    """
+
+    def get(self, request):
+        params, err = self._validate_params(request)
+        if err:
+            return Response({"error": err}, status=status.HTTP_400_BAD_REQUEST)
+
+        metric = params["metric"]
+        start, end = params["start"], params["end"]
+        granularity = params["granularity"]
+        company = params["company"]
+
+        # Build period buckets
+        if granularity == "week":
+            # Daily buckets within the week
+            periods = []
+            cursor = start
+            while cursor <= end:
+                periods.append(cursor)
+                cursor += timedelta(days=1)
+            fmt = "%a"  # Mon, Tue, ...
+        elif granularity == "month":
+            # Weekly buckets within the month
+            periods = []
+            cursor = start
+            while cursor <= end:
+                periods.append(cursor)
+                cursor += timedelta(days=7)
+            fmt = "%d %b"
+        else:  # year
+            # Monthly buckets
+            periods = []
+            cursor = start.replace(day=1)
+            while cursor <= end:
+                periods.append(cursor)
+                cursor += relativedelta(months=1)
+            fmt = "%b"
+
+        # Compute metric value for each period bucket
+        dispatch = AggregateStatsView.METRIC_DISPATCH
+        agg_view = AggregateStatsView()
+
+        chart_data = []
+        raw_values = []
+        for i, period_start in enumerate(periods):
+            if granularity == "week":
+                period_end = period_start
+            elif granularity == "month":
+                period_end = min(period_start + timedelta(days=6), end)
+            else:
+                next_month = period_start + relativedelta(months=1) - timedelta(days=1)
+                period_end = min(next_month, end)
+
+            val = dispatch[metric](agg_view, company, period_start, period_end) if metric in dispatch else None
+
+            label = period_start.strftime(fmt)
+            if val is not None:
+                val = round(val, 2)
+                raw_values.append(val)
+            chart_data.append({"label": label, "value": val})
+
+        # Strip trailing null points (incomplete future periods)
+        while chart_data and chart_data[-1]["value"] is None:
+            chart_data.pop()
+
+        # Build segment (latest vs previous comparison)
+        cfg = self.METRIC_CONFIG.get(metric, {})
+        latest = raw_values[-1] if raw_values else None
+        previous = raw_values[-2] if len(raw_values) >= 2 else None
+
+        if latest is not None and previous is not None:
+            delta = round(latest - previous, 1)
+            dir_val = "up" if delta > 0 else ("down" if delta < 0 else "flat")
+            change_str = f"{'+' if delta > 0 else ''}{delta} {cfg.get('unit', '')}".strip()
+        else:
+            dir_val = "flat"
+            change_str = "N/A"
+            latest = latest or 0
+
+        alert_text = None
+        if raw_values:
+            min_val = min(raw_values)
+            min_idx = raw_values.index(min_val)
+            if min_idx < len(chart_data):
+                low_label = chart_data[min_idx]["label"]
+                alert_text = f"Lowest reading at {low_label}"
+
+        return Response({
+            "chartData": chart_data,
+            "series": [{
+                "key": "value",
+                "label": cfg.get("label", metric),
+                "color": cfg.get("color", "#79E0C8"),
+            }],
+            "segments": [{
+                "key": "value",
+                "label": "Latest vs previous",
+                "value": latest,
+                "dir": dir_val,
+                "change": change_str,
+            }],
+            "alertText": alert_text,
+        })
+
+
+class AIInsightsView(APIView):
+    """
+    POST /api/ai-insights/
+    Generate AI-powered wellness insights for the authenticated company.
+
+    All data sent to the LLM is anonymised and aggregate-only.
+    Every metric independently enforces the >=20 entry threshold.
+    """
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def _resolve_company(self, request):
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Token "):
+            raw_token = auth_header.split(" ", 1)[1].strip()
+            try:
+                payload = signing.loads(raw_token, salt="thryvv-company-auth")
+                company_id = payload.get("company_id")
+                return Company.objects.filter(id=company_id).first()
+            except Exception:
+                pass
+        
+        if hasattr(request, "user") and hasattr(request.user, "company"):
+            return request.user.company
+            
+        return None
+
+    def post(self, request):
+        from analytics.services.ai_insights import generate_insights
+
+        company = self._resolve_company(request)
+        if not company:
+            return Response(
+                {"error": "Company context required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        start_date = request.data.get("start_date")
+        end_date = request.data.get("end_date")
+        prompt_type = request.data.get("prompt_type", "overview")
+        user_message = request.data.get("user_message")
+
+        try:
+            start = date.fromisoformat(start_date) if start_date else None
+            end = date.fromisoformat(end_date) if end_date else None
+        except (ValueError, TypeError):
+            return Response(
+                {"error": "Invalid date format. Use YYYY-MM-DD."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            result = generate_insights(
+                company, start, end,
+                prompt_type=prompt_type,
+                user_message=user_message,
+            )
+        except Exception as e:
+            return Response(
+                {"error": f"Insight generation failed: {str(e)}"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        return Response(result)

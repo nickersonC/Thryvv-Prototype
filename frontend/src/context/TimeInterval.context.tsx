@@ -1,5 +1,5 @@
 import { useContext, createContext, useState, ReactNode } from "react";
-import { TimeInterval, Granularity } from "../types/timeInterval";
+import { TimeInterval } from "../types/timeInterval";
 
 const now = new Date();
 const year = now.getFullYear();
@@ -8,7 +8,7 @@ const month = now.getMonth();
 const defaultTimeInterval: TimeInterval = {
   granularity: "month",
   start: new Date(year, month, 1),
-  end: new Date(year, month + 1, 0),
+  end: new Date(year, month + 1, 1),
   label: "This Month",
   anchorDate: now,
 };
@@ -23,10 +23,16 @@ const timeIntervalContext = createContext<{
   setTimeInterval: (timeInterval: TimeInterval) => void;
 } | null>(null);
 
-export const TimeIntervalProvider = ({ children }: { children: ReactNode }) => {
+export const TimeIntervalProvider = ({
+  children,
+  initialTimeInterval = defaultTimeInterval,
+}: {
+  children: ReactNode;
+  initialTimeInterval?: TimeInterval;
+}) => {
   // Publisher state: when timeInterval changes, all subscribers re-render
   const [timeInterval, setTimeInterval] =
-    useState<TimeInterval>(defaultTimeInterval);
+    useState<TimeInterval>(initialTimeInterval);
   return (
     <timeIntervalContext.Provider value={{ timeInterval, setTimeInterval }}>
       {children}

@@ -7,7 +7,10 @@ export type { WidgetId } from "./widgetIds";
 
 export interface WidgetQuerySpec<TData = unknown> {
   queryKey: readonly unknown[];
-  queryFn: (timeInterval: TimeInterval) => Promise<TData>;
+  queryFn: (
+    timeInterval: TimeInterval,
+    context: WidgetPropsResolverContext,
+  ) => Promise<TData>;
   enabled?: boolean;
 }
 

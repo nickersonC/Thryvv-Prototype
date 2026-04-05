@@ -38,6 +38,9 @@ from analytics.views import (
     SentimentDistributionView,
     PhysicalDistributionView,
     CourseCompletionCardView
+    AggregateInsightDistributionView,
+    AggregateInsightTrendView,
+    AIInsightsView,
 )
 
 router = DefaultRouter()
@@ -60,9 +63,12 @@ urlpatterns = [
     path('api/community-post-trends/', CommunityPostTrendsView.as_view(), name='community-post-trends'),
     path('api/sentiment-distribution/', SentimentDistributionView.as_view(), name='sentiment-distribution'),
     path('api/physical-distribution/', PhysicalDistributionView.as_view(), name='physical-distribution'),
+    path('api/aggregate-insights/distribution/', AggregateInsightDistributionView.as_view(), name='aggregate-insight-distribution'),
+    path('api/aggregate-insights/trend/', AggregateInsightTrendView.as_view(), name='aggregate-insight-trend'),
     path('api/', include(router.urls)),
     path('api/topics', TopicInterestView.as_view(), name='topics-data'),
     path('api/mood-proportion-data/', MoodProportionsView.as_view(), name='mood-proportion-data'),
     path('api/course-completion-proportion-data/', CourseCompletionProportionsView.as_view(), name='course-completion-proportion-data'),
     path('api/course-completion-percentage-data/', CourseCompletionCardView.as_view(), name='course-completion-percentage-data'),
+    path('api/ai-insights/', AIInsightsView.as_view(), name='ai-insights'),
 ]

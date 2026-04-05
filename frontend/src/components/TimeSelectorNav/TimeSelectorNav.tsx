@@ -12,11 +12,13 @@ import {
   startOfMonth,
   startOfWeek,
   startOfYear,
-} from 'date-fns';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import './TimeSelectorNav.css';
-import type { DropdownItem, Granularity, TimeInterval } from './types';
+} from "date-fns";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import "./TimeSelectorNav.css";
+import type { DropdownItem, Granularity, TimeInterval } from "./types";
+import TimeIntervalStepper from "./TimeIntervalStepper";
+import GranularityPicker from "./GranularityPicker";
 
 type TimeSelectorNavProps = {
   initialGranularity?: Granularity;
@@ -42,12 +44,12 @@ type MonthBounds = {
 };
 
 const TAB_LABELS: Record<Granularity, string> = {
-  week: 'Week',
-  month: 'Month',
-  year: 'Year',
+  week: "Week",
+  month: "Month",
+  year: "Year",
 };
 
-const GRANULARITIES: Granularity[] = ['week', 'month', 'year'];
+const GRANULARITIES: Granularity[] = ["week", "month", "year"];
 
 const normalizeRange = (startDate?: Date, endDate?: Date): DateRange => {
   const rawEnd = endDate ?? new Date();
@@ -81,38 +83,54 @@ const clampDateToRange = (date: Date, range: DateRange): Date => {
 export const computeInterval = (
   granularity: Granularity,
   anchorDate: Date,
-  weekStartsOn: 0 | 1
+  weekStartsOn: 0 | 1,
 ): TimeInterval => {
-  if (granularity === 'week') {
+  if (granularity === "week") {
     const start = startOfWeek(anchorDate, { weekStartsOn });
     const end = addWeeks(start, 1);
     const label =
       weekStartsOn === 1
-        ? `Week ${String(getISOWeek(start)).padStart(2, '0')}, ${format(start, 'yyyy')}`
-        : `Week of ${format(start, 'MMM d, yyyy')}`;
+        ? `Week ${String(getISOWeek(start)).padStart(2, "0")}, ${format(start, "yyyy")}`
+        : `Week of ${format(start, "MMM d, yyyy")}`;
     return { granularity, start, end, label, anchorDate };
   }
 
-  if (granularity === 'month') {
+  if (granularity === "month") {
     const start = startOfMonth(anchorDate);
     const end = addMonths(start, 1);
-    return { granularity, start, end, label: format(start, 'MMM yyyy'), anchorDate };
+    return {
+      granularity,
+      start,
+      end,
+      label: format(start, "MMM yyyy"),
+      anchorDate,
+    };
   }
 
   const start = startOfYear(anchorDate);
   const end = addYears(start, 1);
-  return { granularity, start, end, label: format(start, 'yyyy'), anchorDate };
+  return { granularity, start, end, label: format(start, "yyyy"), anchorDate };
 };
 
-const clampIntervalToRange = (interval: TimeInterval, range: DateRange): TimeInterval => ({
+const clampIntervalToRange = (
+  interval: TimeInterval,
+  range: DateRange,
+): TimeInterval => ({
   ...interval,
   start: interval.start < range.minDate ? range.minDate : interval.start,
-  end: interval.end > range.maxDateExclusive ? range.maxDateExclusive : interval.end,
+  end:
+    interval.end > range.maxDateExclusive
+      ? range.maxDateExclusive
+      : interval.end,
 });
 
-export const shiftAnchor = (granularity: Granularity, anchorDate: Date, delta: number): Date => {
-  if (granularity === 'week') return addWeeks(anchorDate, delta);
-  if (granularity === 'month') return addMonths(anchorDate, delta);
+export const shiftAnchor = (
+  granularity: Granularity,
+  anchorDate: Date,
+  delta: number,
+): Date => {
+  if (granularity === "week") return addWeeks(anchorDate, delta);
+  if (granularity === "month") return addMonths(anchorDate, delta);
   return addYears(anchorDate, delta);
 };
 
@@ -134,14 +152,18 @@ const buildYearItems = (range: DateRange): DropdownItem[] => {
   return items;
 };
 
-const buildMonthItems = (anchorDate: Date, pickerYear: number | undefined, range: DateRange) => {
+const buildMonthItems = (
+  anchorDate: Date,
+  pickerYear: number | undefined,
+  range: DateRange,
+) => {
   const year = pickerYear ?? getYear(anchorDate);
   return Array.from({ length: 12 }, (_, month) => {
     const start = new Date(year, month, 1);
     const endExclusive = addMonths(start, 1);
     return {
       key: `${year}-${month}`,
-      label: format(start, 'MMM'),
+      label: format(start, "MMM"),
       valueDate: start,
       disabled: !overlapsRange(start, endExclusive, range),
     };
@@ -159,7 +181,8 @@ const buildWeekItems = (anchorDate: Date, range: DateRange): DropdownItem[] => {
     const startDay = index * 7 + 1;
     if (startDay > daysInMonth) break;
 
-    const endDay = index === 3 ? daysInMonth : Math.min(startDay + 6, daysInMonth);
+    const endDay =
+      index === 3 ? daysInMonth : Math.min(startDay + 6, daysInMonth);
     const start = new Date(year, month, startDay);
     const endInclusive = new Date(year, month, endDay);
     const endExclusive = addDays(endInclusive, 1);
@@ -169,7 +192,7 @@ const buildWeekItems = (anchorDate: Date, range: DateRange): DropdownItem[] => {
       label: `Week ${index + 1}`,
       valueDate: start,
       endDate: endInclusive,
-      description: `${format(start, 'MMM d')} - ${format(endInclusive, 'MMM d')}`,
+      description: `${format(start, "MMM d")} - ${format(endInclusive, "MMM d")}`,
       disabled: !overlapsRange(start, endExclusive, range),
     });
   }
@@ -183,7 +206,7 @@ export const buildDropdownItems = (
   _weekStartsOn: 0 | 1,
   minDate: Date,
   maxDateExclusive: Date,
-  monthPickerYear?: number
+  monthPickerYear?: number,
 ): DropdownItem[] => {
   const range: DateRange = {
     minDate,
@@ -193,8 +216,9 @@ export const buildDropdownItems = (
     endYear: getYear(addDays(maxDateExclusive, -1)),
   };
 
-  if (granularity === 'year') return buildYearItems(range);
-  if (granularity === 'month') return buildMonthItems(anchorDate, monthPickerYear, range);
+  if (granularity === "year") return buildYearItems(range);
+  if (granularity === "month")
+    return buildMonthItems(anchorDate, monthPickerYear, range);
   return buildWeekItems(anchorDate, range);
 };
 
@@ -204,29 +228,35 @@ const getFirstEnabledIndex = (items: DropdownItem[]): number => {
 };
 
 const getLastEnabledIndex = (items: DropdownItem[]): number => {
-  const reversedIndex = [...items].reverse().findIndex((item) => !item.disabled);
+  const reversedIndex = [...items]
+    .reverse()
+    .findIndex((item) => !item.disabled);
   return reversedIndex >= 0 ? items.length - 1 - reversedIndex : 0;
 };
 
 const findSelectedIndex = (
   dropdownType: Granularity,
   items: DropdownItem[],
-  anchorDate: Date
+  anchorDate: Date,
 ): number => {
   if (!items.length) return 0;
 
-  if (dropdownType === 'year') {
+  if (dropdownType === "year") {
     const year = getYear(anchorDate);
-    const found = items.findIndex((item) => getYear(item.valueDate) === year && !item.disabled);
+    const found = items.findIndex(
+      (item) => getYear(item.valueDate) === year && !item.disabled,
+    );
     return found >= 0 ? found : getFirstEnabledIndex(items);
   }
 
-  if (dropdownType === 'month') {
+  if (dropdownType === "month") {
     const year = getYear(anchorDate);
     const month = getMonth(anchorDate);
     const found = items.findIndex(
       (item) =>
-        getYear(item.valueDate) === year && getMonth(item.valueDate) === month && !item.disabled
+        getYear(item.valueDate) === year &&
+        getMonth(item.valueDate) === month &&
+        !item.disabled,
     );
     return found >= 0 ? found : getFirstEnabledIndex(items);
   }
@@ -236,7 +266,8 @@ const findSelectedIndex = (
   const day = anchorDate.getDate();
   const found = items.findIndex((item) => {
     if (item.disabled) return false;
-    if (getYear(item.valueDate) !== year || getMonth(item.valueDate) !== month) return false;
+    if (getYear(item.valueDate) !== year || getMonth(item.valueDate) !== month)
+      return false;
     const startDay = item.valueDate.getDate();
     const endDay = item.endDate ? item.endDate.getDate() : startDay;
     return day >= startDay && day <= endDay;
@@ -247,7 +278,7 @@ const findSelectedIndex = (
 const findNextEnabledIndex = (
   items: DropdownItem[],
   currentIndex: number,
-  step: 1 | -1
+  step: 1 | -1,
 ): number => {
   if (!items.length) return 0;
   for (let i = 1; i <= items.length; i += 1) {
@@ -257,11 +288,15 @@ const findNextEnabledIndex = (
   return currentIndex;
 };
 
-const getAccessibleMonthBounds = (year: number, range: DateRange): MonthBounds => {
+const getAccessibleMonthBounds = (
+  year: number,
+  range: DateRange,
+): MonthBounds => {
   let minMonth = 0;
   let maxMonth = 11;
   if (year === getYear(range.minDate)) minMonth = getMonth(range.minDate);
-  if (year === getYear(range.maxDateInclusive)) maxMonth = getMonth(range.maxDateInclusive);
+  if (year === getYear(range.maxDateInclusive))
+    maxMonth = getMonth(range.maxDateInclusive);
   return { minMonth, maxMonth: Math.max(minMonth, maxMonth) };
 };
 
@@ -269,7 +304,7 @@ const clampMonthToBounds = (value: number, bounds: MonthBounds) =>
   Math.max(bounds.minMonth, Math.min(bounds.maxMonth, value));
 
 const TimeSelectorNav = ({
-  initialGranularity = 'month',
+  initialGranularity = "month",
   initialAnchorDate = new Date(),
   weekStartsOn = 1,
   startDate,
@@ -281,43 +316,59 @@ const TimeSelectorNav = ({
   const normalizedEndDay = endDate ? startOfDay(endDate).getTime() : null;
   const range = useMemo(
     () => normalizeRange(startDate, endDate),
-    [normalizedStartDay, normalizedEndDay]
+    [normalizedStartDay, normalizedEndDay],
   );
   const safeInitialDate = useMemo(
     () => clampDateToRange(initialAnchorDate, range),
-    [initialAnchorDate, range]
+    [initialAnchorDate, range],
   );
 
-  const [granularity, setGranularity] = useState<Granularity>(initialGranularity);
+  const [granularity, setGranularity] =
+    useState<Granularity>(initialGranularity);
   const [anchorDate, setAnchorDate] = useState<Date>(safeInitialDate);
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [dropdownType, setDropdownType] = useState<Granularity>(initialGranularity);
+  const [dropdownType, setDropdownType] =
+    useState<Granularity>(initialGranularity);
   const [highlightIndex, setHighlightIndex] = useState(0);
-  const [monthDropdownYear, setMonthDropdownYear] = useState(getYear(safeInitialDate));
-  const [weekDropdownYear, setWeekDropdownYear] = useState(getYear(safeInitialDate));
-  const [weekDropdownMonth, setWeekDropdownMonth] = useState(getMonth(safeInitialDate));
+  const [monthDropdownYear, setMonthDropdownYear] = useState(
+    getYear(safeInitialDate),
+  );
+  const [weekDropdownYear, setWeekDropdownYear] = useState(
+    getYear(safeInitialDate),
+  );
+  const [weekDropdownMonth, setWeekDropdownMonth] = useState(
+    getMonth(safeInitialDate),
+  );
 
   const rootRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     setAnchorDate((prev) => clampDateToRange(prev, range));
-    setMonthDropdownYear((prev) => Math.max(range.startYear, Math.min(range.endYear, prev)));
-    setWeekDropdownYear((prev) => Math.max(range.startYear, Math.min(range.endYear, prev)));
+    setMonthDropdownYear((prev) =>
+      Math.max(range.startYear, Math.min(range.endYear, prev)),
+    );
+    setWeekDropdownYear((prev) =>
+      Math.max(range.startYear, Math.min(range.endYear, prev)),
+    );
   }, [range]);
 
   const currentInterval = useMemo(
-    () => clampIntervalToRange(computeInterval(granularity, anchorDate, weekStartsOn), range),
-    [granularity, anchorDate, weekStartsOn, range]
+    () =>
+      clampIntervalToRange(
+        computeInterval(granularity, anchorDate, weekStartsOn),
+        range,
+      ),
+    [granularity, anchorDate, weekStartsOn, range],
   );
 
   const weekViewDate = useMemo(
     () => new Date(weekDropdownYear, weekDropdownMonth, 1),
-    [weekDropdownYear, weekDropdownMonth]
+    [weekDropdownYear, weekDropdownMonth],
   );
   const weekMonthBounds = useMemo(
     () => getAccessibleMonthBounds(weekDropdownYear, range),
-    [weekDropdownYear, range]
+    [weekDropdownYear, range],
   );
 
   useEffect(() => {
@@ -325,23 +376,23 @@ const TimeSelectorNav = ({
   }, [weekMonthBounds]);
 
   const dropdownItems = useMemo(() => {
-    if (dropdownType === 'month') {
+    if (dropdownType === "month") {
       return buildDropdownItems(
         dropdownType,
         anchorDate,
         weekStartsOn,
         range.minDate,
         range.maxDateExclusive,
-        monthDropdownYear
+        monthDropdownYear,
       );
     }
-    if (dropdownType === 'week') {
+    if (dropdownType === "week") {
       return buildDropdownItems(
         dropdownType,
         weekViewDate,
         weekStartsOn,
         range.minDate,
-        range.maxDateExclusive
+        range.maxDateExclusive,
       );
     }
     return buildDropdownItems(
@@ -349,9 +400,16 @@ const TimeSelectorNav = ({
       anchorDate,
       weekStartsOn,
       range.minDate,
-      range.maxDateExclusive
+      range.maxDateExclusive,
     );
-  }, [dropdownType, anchorDate, weekStartsOn, range, monthDropdownYear, weekViewDate]);
+  }, [
+    dropdownType,
+    anchorDate,
+    weekStartsOn,
+    range,
+    monthDropdownYear,
+    weekViewDate,
+  ]);
 
   useEffect(() => {
     onIntervalChange(currentInterval);
@@ -359,7 +417,9 @@ const TimeSelectorNav = ({
 
   useEffect(() => {
     if (!dropdownOpen) return;
-    setHighlightIndex(findSelectedIndex(dropdownType, dropdownItems, anchorDate));
+    setHighlightIndex(
+      findSelectedIndex(dropdownType, dropdownItems, anchorDate),
+    );
   }, [dropdownOpen, dropdownType, dropdownItems, anchorDate]);
 
   useEffect(() => {
@@ -369,22 +429,26 @@ const TimeSelectorNav = ({
 
   useEffect(() => {
     const onDocumentMouseDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setDropdownOpen(false);
+      if (!rootRef.current?.contains(event.target as Node))
+        setDropdownOpen(false);
     };
     const onDocumentKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setDropdownOpen(false);
+      if (event.key === "Escape") setDropdownOpen(false);
     };
-    document.addEventListener('mousedown', onDocumentMouseDown);
-    document.addEventListener('keydown', onDocumentKeyDown);
+    document.addEventListener("mousedown", onDocumentMouseDown);
+    document.addEventListener("keydown", onDocumentKeyDown);
     return () => {
-      document.removeEventListener('mousedown', onDocumentMouseDown);
-      document.removeEventListener('keydown', onDocumentKeyDown);
+      document.removeEventListener("mousedown", onDocumentMouseDown);
+      document.removeEventListener("keydown", onDocumentKeyDown);
     };
   }, []);
 
   const canMoveBy = (delta: number) => {
     const nextAnchor = shiftAnchor(granularity, anchorDate, delta);
-    const nextInterval = clampIntervalToRange(computeInterval(granularity, nextAnchor, weekStartsOn), range);
+    const nextInterval = clampIntervalToRange(
+      computeInterval(granularity, nextAnchor, weekStartsOn),
+      range,
+    );
     return nextInterval.start < nextInterval.end;
   };
 
@@ -392,12 +456,12 @@ const TimeSelectorNav = ({
     setDropdownType(type);
     setDropdownOpen(true);
 
-    if (type === 'month') {
+    if (type === "month") {
       setMonthDropdownYear(getYear(anchorDate));
       return;
     }
 
-    if (type === 'week') {
+    if (type === "week") {
       const year = getYear(anchorDate);
       const bounds = getAccessibleMonthBounds(year, range);
       setWeekDropdownYear(year);
@@ -418,8 +482,15 @@ const TimeSelectorNav = ({
     openDropdownFor(type);
   };
 
-  const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, type: Granularity) => {
-    if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') {
+  const handleTabKeyDown = (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    type: Granularity,
+  ) => {
+    if (
+      event.key === "Enter" ||
+      event.key === " " ||
+      event.key === "ArrowDown"
+    ) {
       event.preventDefault();
       if (granularity !== type) setGranularity(type);
       openDropdownFor(type);
@@ -445,33 +516,35 @@ const TimeSelectorNav = ({
   const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (!dropdownOpen || !dropdownItems.length) return;
 
-    if (event.key === 'ArrowDown') {
+    if (event.key === "ArrowDown") {
       event.preventDefault();
       setHighlightIndex((prev) => findNextEnabledIndex(dropdownItems, prev, 1));
       return;
     }
-    if (event.key === 'ArrowUp') {
+    if (event.key === "ArrowUp") {
       event.preventDefault();
-      setHighlightIndex((prev) => findNextEnabledIndex(dropdownItems, prev, -1));
+      setHighlightIndex((prev) =>
+        findNextEnabledIndex(dropdownItems, prev, -1),
+      );
       return;
     }
-    if (event.key === 'Home') {
+    if (event.key === "Home") {
       event.preventDefault();
       setHighlightIndex(getFirstEnabledIndex(dropdownItems));
       return;
     }
-    if (event.key === 'End') {
+    if (event.key === "End") {
       event.preventDefault();
       setHighlightIndex(getLastEnabledIndex(dropdownItems));
       return;
     }
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       const item = dropdownItems[highlightIndex];
       if (item && !item.disabled) selectItem(item);
       return;
     }
-    if (event.key === 'Escape') {
+    if (event.key === "Escape") {
       event.preventDefault();
       setDropdownOpen(false);
     }
@@ -484,7 +557,10 @@ const TimeSelectorNav = ({
 
   const changeWeekDropdownYear = (delta: number) => {
     setWeekDropdownYear((prev) => {
-      const nextYear = Math.max(range.startYear, Math.min(range.endYear, prev + delta));
+      const nextYear = Math.max(
+        range.startYear,
+        Math.min(range.endYear, prev + delta),
+      );
       const bounds = getAccessibleMonthBounds(nextYear, range);
       setWeekDropdownMonth(bounds.minMonth);
       return nextYear;
@@ -493,187 +569,43 @@ const TimeSelectorNav = ({
 
   itemRefs.current = [];
   const canGoForward = canMoveBy(1);
-  const rootClassName = className ? `tsn-root ${className}` : 'tsn-root';
+  const rootClassName = className ? `tsn-root ${className}` : "tsn-root";
 
   return (
     <div ref={rootRef} className={rootClassName}>
       <div className="tsn-bar">
-        <div className="tsn-tabs" role="tablist" aria-label="Select chart time interval">
-          {GRANULARITIES.map((type) => {
-            const isActive = granularity === type;
-            const showMenu = dropdownOpen && dropdownType === type;
-            const selectedIndex = showMenu ? findSelectedIndex(type, dropdownItems, anchorDate) : 0;
+        <GranularityPicker
+          activeGranularity={granularity}
+          dropdownOpen={dropdownOpen}
+          dropdownType={dropdownType}
+          dropdownItems={dropdownItems}
+          highlightIndex={highlightIndex}
+          monthDropdownYear={monthDropdownYear}
+          weekDropdownYear={weekDropdownYear}
+          weekDropdownMonth={weekDropdownMonth}
+          weekMonthBounds={weekMonthBounds}
+          rangeStartYear={range.startYear}
+          rangeEndYear={range.endYear}
+          itemRefs={itemRefs}
+          getSelectedIndex={(type) =>
+            findSelectedIndex(type, dropdownItems, anchorDate)
+          }
+          onTabClick={handleTabClick}
+          onTabKeyDown={handleTabKeyDown}
+          onCaretClick={handleCaretClick}
+          onMenuKeyDown={onMenuKeyDown}
+          onSelectItem={selectItem}
+          onMonthYearChange={setMonthDropdownYear}
+          onWeekYearChange={changeWeekDropdownYear}
+          onWeekMonthChange={setWeekDropdownMonth}
+        />
 
-            return (
-              <div key={type} className={`tsn-tabWrap${isActive ? ' is-active' : ''}`}>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-controls={`tsn-menu-${type}`}
-                  className="tsn-tabBtn"
-                  onClick={() => handleTabClick(type)}
-                  onKeyDown={(event) => handleTabKeyDown(event, type)}
-                >
-                  {TAB_LABELS[type]}
-                </button>
-                <button
-                  type="button"
-                  className="tsn-caretBtn"
-                  aria-label={`Open ${TAB_LABELS[type]} dropdown`}
-                  aria-haspopup="menu"
-                  aria-expanded={showMenu}
-                  onClick={() => handleCaretClick(type)}
-                >
-                  v
-                </button>
-
-                {showMenu && (
-                  <div
-                    id={`tsn-menu-${type}`}
-                    className="tsn-menu"
-                    role="menu"
-                    aria-label={`${TAB_LABELS[type]} options`}
-                    onKeyDown={onMenuKeyDown}
-                  >
-                    {type === 'month' && (
-                      <div className="tsn-menuHeader">
-                        <button
-                          type="button"
-                          className="tsn-stepperBtn"
-                          aria-label="Previous year"
-                          onClick={() =>
-                            setMonthDropdownYear((prev) => Math.max(range.startYear, prev - 1))
-                          }
-                          disabled={monthDropdownYear <= range.startYear}
-                        >
-                          {'<'}
-                        </button>
-                        <span className="tsn-stepperLabel">{monthDropdownYear}</span>
-                        <button
-                          type="button"
-                          className="tsn-stepperBtn"
-                          aria-label="Next year"
-                          onClick={() =>
-                            setMonthDropdownYear((prev) => Math.min(range.endYear, prev + 1))
-                          }
-                          disabled={monthDropdownYear >= range.endYear}
-                        >
-                          {'>'}
-                        </button>
-                      </div>
-                    )}
-
-                    {type === 'week' && (
-                      <div className="tsn-weekHeader">
-                        <div className="tsn-menuHeader">
-                          <button
-                            type="button"
-                            className="tsn-stepperBtn"
-                            aria-label="Previous year"
-                            onClick={() => changeWeekDropdownYear(-1)}
-                            disabled={weekDropdownYear <= range.startYear}
-                          >
-                            {'<'}
-                          </button>
-                          <span className="tsn-stepperLabel">{weekDropdownYear}</span>
-                          <button
-                            type="button"
-                            className="tsn-stepperBtn"
-                            aria-label="Next year"
-                            onClick={() => changeWeekDropdownYear(1)}
-                            disabled={weekDropdownYear >= range.endYear}
-                          >
-                            {'>'}
-                          </button>
-                        </div>
-
-                        <div className="tsn-sliderRow">
-                          <label className="tsn-sliderLabel" htmlFor="tsn-week-month-slider">
-                            {format(new Date(weekDropdownYear, weekDropdownMonth, 1), 'MMMM')}
-                          </label>
-                          <div className="tsn-sliderWrap">
-                            <input
-                              id="tsn-week-month-slider"
-                              className="tsn-monthSlider"
-                              type="range"
-                              min={0}
-                              max={11}
-                              step={1}
-                              value={weekDropdownMonth}
-                              onChange={(event) =>
-                                setWeekDropdownMonth(
-                                  clampMonthToBounds(Number(event.currentTarget.value), weekMonthBounds)
-                                )
-                              }
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    <ul
-                      className={`tsn-menuList${
-                        type === 'month' ? ' is-grid-month' : type === 'week' ? ' is-grid-week' : ''
-                      }`}
-                    >
-                      {dropdownItems.map((item, index) => {
-                        const isHighlighted = index === highlightIndex;
-                        const isSelected = index === selectedIndex;
-                        const weekMeta = type === 'week' ? item.description : null;
-
-                        return (
-                          <li key={item.key}>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              ref={(node) => {
-                                itemRefs.current[index] = node;
-                              }}
-                              className={`tsn-menuItem${isHighlighted ? ' is-highlighted' : ''}${
-                                isSelected ? ' is-selected' : ''
-                              }${item.disabled ? ' is-disabled' : ''}`}
-                              tabIndex={isHighlighted ? 0 : -1}
-                              aria-disabled={item.disabled ? 'true' : 'false'}
-                              disabled={item.disabled}
-                              onClick={() => selectItem(item)}
-                            >
-                              {item.label}
-                              {weekMeta && <span className="tsn-weekMeta">{weekMeta}</span>}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="tsn-current">
-          <button
-            type="button"
-            className="tsn-navBtn"
-            aria-label="Previous interval"
-            onClick={() => moveBy(-1)}
-          >
-            {'<'}
-          </button>
-          <div className="tsn-label" title={currentInterval.label}>
-            {currentInterval.label}
-          </div>
-          <button
-            type="button"
-            className="tsn-navBtn"
-            aria-label="Next interval"
-            onClick={() => moveBy(1)}
-            disabled={!canGoForward}
-          >
-            {'>'}
-          </button>
-        </div>
+        <TimeIntervalStepper
+          label={currentInterval.label}
+          onPrevious={() => moveBy(-1)}
+          onNext={() => moveBy(1)}
+          disableNext={!canGoForward}
+        />
       </div>
     </div>
   );
