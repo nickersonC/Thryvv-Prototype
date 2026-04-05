@@ -38,6 +38,8 @@ from analytics.views import (
     SentimentDistributionView,
     PhysicalDistributionView,
 )
+from analytics.views import health_check
+
 
 router = DefaultRouter()
 router.register(r'emotions', EmotionViewSet, basename='emotion')
@@ -63,4 +65,5 @@ urlpatterns = [
     path('api/topics', TopicInterestView.as_view(), name='topics-data'),
     path('api/mood-proportion-data/', MoodProportionsView.as_view(), name='mood-proportion-data'),
     path('api/course-completion-proportion-data/', CourseCompletionProportionsView.as_view(), name='course-completion-proportion-data'),
+    path('api/health/', health_check),
 ]

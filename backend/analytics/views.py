@@ -12,6 +12,8 @@ from datetime import date, datetime, timedelta
 from dateutil.relativedelta import relativedelta
 from django.core import signing
 from statistics import median
+from django.http import JsonResponse
+
 
 from .models import (
     CommunityPost,
@@ -2822,3 +2824,6 @@ class CourseCompletionProportionsView(APIView):
             ],
             "alert_text": alert_text
         })
+
+def health_check(request):
+    return JsonResponse({"status": "ok"}, status=200)
