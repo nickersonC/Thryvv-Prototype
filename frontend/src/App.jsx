@@ -11,7 +11,6 @@ import PhysicalInsights from './pages/PhysicalInsights';
 import CoursesManagement from './pages/CoursesManagement';
 import AIChat from './pages/AIChat';
 import ManageUsers from './pages/ManageUsers';
-import DevPreview from './pages/DevPreview'; // ONLY FOR DISPLAY TO BE REMOVED
 
 const isAuthenticated = () => {
   const token = localStorage.getItem('token');
@@ -57,7 +56,6 @@ function App() {
           path="/login"
           element={isAuthenticated() ? <Navigate to="/" replace /> : <Login />}
         />
-        <Route path="/dev" element={<DevPreview />} /> // ONLY FOR DISPLAY TO BE REMOVED
 
         <Route
           path="*"
