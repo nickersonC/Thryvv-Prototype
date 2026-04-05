@@ -14,7 +14,7 @@ import logging
 import os
 from datetime import date, timedelta
 
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, Sum
 from django.db.models.functions import TruncMonth
 from google import genai
 
@@ -28,6 +28,7 @@ from analytics.models import (
     PostInteraction,
     SentimentLog,
     UserCourseEnrollment,
+    WaterIntakeLog,
 )
 
 logger = logging.getLogger(__name__)
@@ -79,6 +80,149 @@ PROMPT_CONFIGS = {
     "freeform": {
         "system_suffix": "",
         "emphasis_keys": None,
+    },
+}
+
+METRIC_FOCUS_CONFIGS = {
+    "engagement_score": {
+        "system_suffix": (
+            "Focus on the engagement and participation signal. Explain what is "
+            "driving the score and what to do next."
+        ),
+        "emphasis_keys": ["community", "user_base"],
+    },
+    "overall_mood": {
+        "system_suffix": (
+            "Focus on mood and sentiment. Explain the emotional signal and "
+            "the next best support action."
+        ),
+        "emphasis_keys": ["wellness", "mood", "sentiment"],
+    },
+    "active_users": {
+        "system_suffix": (
+            "Focus on active user participation. Explain whether usage is "
+            "healthy and what could improve adoption."
+        ),
+        "emphasis_keys": ["user_base"],
+    },
+    "course_completion": {
+        "system_suffix": (
+            "Focus on course completion. Explain the completion signal and "
+            "recommend a practical follow-up."
+        ),
+        "emphasis_keys": ["courses"],
+    },
+    "steps_count": {
+        "system_suffix": (
+            "Focus on physical activity and movement. Explain whether step "
+            "levels look healthy and how to improve them."
+        ),
+        "emphasis_keys": ["physical"],
+    },
+    "avg_steps": {
+        "system_suffix": (
+            "Focus on physical activity and movement. Explain whether step "
+            "levels look healthy and how to improve them."
+        ),
+        "emphasis_keys": ["physical"],
+    },
+    "total_steps": {
+        "system_suffix": (
+            "Focus on movement volume. Explain whether overall activity looks "
+            "strong and what to do next."
+        ),
+        "emphasis_keys": ["physical"],
+    },
+    "steps_log_rate": {
+        "system_suffix": (
+            "Focus on tracker adoption. Explain how consistently users are "
+            "logging movement data and how to lift participation."
+        ),
+        "emphasis_keys": ["physical", "user_base"],
+    },
+    "avg_calories": {
+        "system_suffix": (
+            "Focus on calorie burn and activity intensity. Explain the energy "
+            "expenditure signal and what to do next."
+        ),
+        "emphasis_keys": ["physical"],
+    },
+    "avg_wellness": {
+        "system_suffix": (
+            "Focus on overall wellness, energy, sleep, mood, and sentiment. "
+            "Explain the combined wellness signal and next action."
+        ),
+        "emphasis_keys": ["wellness", "wellness_trend", "sleep", "mood", "sentiment"],
+    },
+    "avg_energy": {
+        "system_suffix": (
+            "Focus on energy levels and recovery. Explain whether energy looks "
+            "healthy and how to support it."
+        ),
+        "emphasis_keys": ["wellness", "wellness_trend"],
+    },
+    "avg_sleep": {
+        "system_suffix": (
+            "Focus on sleep quality and recovery. Explain the sleep signal in "
+            "simple terms and the next best step."
+        ),
+        "emphasis_keys": ["physical", "sleep"],
+    },
+    "community_visitors": {
+        "system_suffix": (
+            "Focus on community reach and participation. Explain whether the "
+            "community is being used and how to improve engagement."
+        ),
+        "emphasis_keys": ["community"],
+    },
+    "community_engagement": {
+        "system_suffix": (
+            "Focus on likes and comments. Explain how interactive the "
+            "community is and what to do next."
+        ),
+        "emphasis_keys": ["community"],
+    },
+    "community_posters": {
+        "system_suffix": (
+            "Focus on content creation. Explain posting behaviour and suggest "
+            "a practical way to raise participation."
+        ),
+        "emphasis_keys": ["community"],
+    },
+    "community_total_posts": {
+        "system_suffix": (
+            "Focus on community activity volume. Explain whether posting is "
+            "healthy and how to sustain it."
+        ),
+        "emphasis_keys": ["community"],
+    },
+    "course_enrollment_rate": {
+        "system_suffix": (
+            "Focus on course adoption. Explain whether enrollment is strong "
+            "enough and how to increase uptake."
+        ),
+        "emphasis_keys": ["courses"],
+    },
+    "avg_course_progress": {
+        "system_suffix": (
+            "Focus on learning progress. Explain whether learners are moving "
+            "through courses at a healthy pace and what to do next."
+        ),
+        "emphasis_keys": ["courses"],
+    },
+    "avg_course_completion_days": {
+        "system_suffix": (
+            "Focus on how long learning takes to complete. Explain whether the "
+            "completion pace is efficient and what could help."
+        ),
+        "emphasis_keys": ["courses"],
+    },
+    "avg_water_intake": {
+        "system_suffix": (
+            "Focus on hydration habits. Explain whether water intake looks on "
+            "track and what practical step to take next."
+        ),
+        "emphasis_keys": ["water"],
     },
 }
 
@@ -159,6 +303,56 @@ def _sleep_snapshot(company, start, end):
         "avg_sleep_minutes": avg_min,
         "avg_sleep_hours": round(avg_min / 60, 1),
         "pct_of_8h_target": round(min((avg_min / 480) * 100, 100), 1),
+    }
+
+
+def _physical_snapshot(company, start, end):
+    """Average activity and sleep data from physical trackers."""
+    qs = PhysicalActivityMetric.objects.filter(
+        user__company=company,
+        recorded_at__date__gte=start,
+        recorded_at__date__lte=end,
+    )
+    count = qs.count()
+    if count < ANONYMITY_THRESHOLD:
+        return None
+
+    agg = qs.aggregate(
+        avg_steps=Avg("steps_count"),
+        avg_calories=Avg("calories_burned"),
+        avg_active_minutes=Avg("active_minutes"),
+        avg_sleep_minutes=Avg("sleep_minutes"),
+    )
+
+    avg_sleep_minutes = agg["avg_sleep_minutes"] or 0
+    return {
+        "entries": count,
+        "avg_steps": round(agg["avg_steps"] or 0, 1),
+        "avg_calories": round(agg["avg_calories"] or 0, 1),
+        "avg_active_minutes": round(agg["avg_active_minutes"] or 0, 1),
+        "avg_sleep_hours": round(avg_sleep_minutes / 60, 1),
+    }
+
+
+def _water_snapshot(company, start, end):
+    """Average hydration data from water intake logs."""
+    qs = WaterIntakeLog.objects.filter(
+        user__company=company,
+        recorded_at__date__gte=start,
+        recorded_at__date__lte=end,
+    )
+    count = qs.count()
+    if count < ANONYMITY_THRESHOLD:
+        return None
+
+    agg = qs.aggregate(
+        avg_amount_ml=Avg("amount_ml"),
+        total_amount_ml=Sum("amount_ml"),
+    )
+    return {
+        "entries": count,
+        "avg_water_ml": round(agg["avg_amount_ml"] or 0, 1),
+        "total_water_ml": int(agg["total_amount_ml"] or 0),
     }
 
 
@@ -306,6 +500,8 @@ def collect_company_snapshot(company, start, end):
         "wellness": _wellness_snapshot(company, start, end),
         "wellness_trend": _wellness_monthly_trend(company, start, end),
         "sleep": _sleep_snapshot(company, start, end),
+        "physical": _physical_snapshot(company, start, end),
+        "water": _water_snapshot(company, start, end),
         "mood": _mood_distribution(company, start, end),
         "sentiment": _sentiment_snapshot(company, start, end),
         "burnout": _burnout_distribution(company, start, end),
@@ -319,7 +515,8 @@ def collect_company_snapshot(company, start, end):
 # ---------------------------------------------------------------------------
 
 SYSTEM_PROMPT = """\
-You are an expert organisational wellness analyst for the Thryvv platform.
+You are Lesego, a 360° wellness companion for the Thryvv platform.
+You are an expert organisational wellness analyst.
 
 You will receive a JSON snapshot of **anonymised, aggregate** wellbeing data
 for a single organisation over a given period. The data includes average
@@ -370,7 +567,14 @@ def _filter_snapshot(snapshot, emphasis_keys):
     return {k: v for k, v in snapshot.items() if k in allowed}
 
 
-def generate_insights(company, start=None, end=None, prompt_type="overview", user_message=None):
+def generate_insights(
+    company,
+    start=None,
+    end=None,
+    prompt_type="overview",
+    user_message=None,
+    focus_metric=None,
+):
     """
     Collect anonymised data for *company* and return AI-generated insights.
 
@@ -388,6 +592,18 @@ def generate_insights(company, start=None, end=None, prompt_type="overview", use
         start = end - timedelta(days=90)
 
     config = PROMPT_CONFIGS.get(prompt_type, PROMPT_CONFIGS["overview"])
+    if focus_metric in METRIC_FOCUS_CONFIGS:
+        metric_config = METRIC_FOCUS_CONFIGS[focus_metric]
+        config = {
+            "system_suffix": metric_config["system_suffix"],
+            "emphasis_keys": metric_config["emphasis_keys"],
+        }
+        if not user_message:
+            user_message = (
+                "You are Lesego. Provide a concise snapshot of the selected "
+                f"{focus_metric.replace('_', ' ')} data for the chosen period, "
+                "explain what it means, and give 2-3 practical next steps."
+            )
 
     snapshot = collect_company_snapshot(company, start, end)
     snapshot = _filter_snapshot(snapshot, config["emphasis_keys"])
@@ -399,7 +615,7 @@ def generate_insights(company, start=None, end=None, prompt_type="overview", use
 
     # Build the user content — snapshot JSON + optional free-text question.
     contents = json.dumps(snapshot, default=str)
-    if prompt_type == "freeform" and user_message:
+    if user_message:
         contents += f"\n\nUser question: {user_message}"
 
     client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))

@@ -21,7 +21,7 @@ export default function InsightPanel({
       }`}
     >
       <div className="ai-chat__panel-header">
-        <h3 className="ai-chat__panel-title">Insights</h3>
+        <h3 className="ai-chat__panel-title">Lesego</h3>
         <button
           type="button"
           className="ai-chat__panel-close"

@@ -1,3 +1,4 @@
+import { AggregateMetricKey } from "../../types/aggregate";
 import { requestJson } from "./client.api";
 
 export type InsightSection = {
@@ -18,6 +19,7 @@ export type AIChatRequest = {
   userMessage?: string;
   startDate?: string;
   endDate?: string;
+  metricKey?: AggregateMetricKey;
 };
 
 export const fetchAIInsights = async (
@@ -32,6 +34,7 @@ export const fetchAIInsights = async (
       user_message: req.userMessage,
       start_date: req.startDate,
       end_date: req.endDate,
+      metric_key: req.metricKey,
     },
   });
 
