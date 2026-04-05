@@ -37,6 +37,7 @@ from analytics.views import (
     CourseCompletionProportionsView,
     SentimentDistributionView,
     PhysicalDistributionView,
+    AIInsightsView,
 )
 
 router = DefaultRouter()
@@ -63,4 +64,5 @@ urlpatterns = [
     path('api/topics', TopicInterestView.as_view(), name='topics-data'),
     path('api/mood-proportion-data/', MoodProportionsView.as_view(), name='mood-proportion-data'),
     path('api/course-completion-proportion-data/', CourseCompletionProportionsView.as_view(), name='course-completion-proportion-data'),
+    path('api/ai-insights/', AIInsightsView.as_view(), name='ai-insights'),
 ]
