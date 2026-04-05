@@ -32,7 +32,7 @@ const clampValue = (value: number, min = 5, max = 98) =>
   Math.max(min, Math.min(max, value));
 
 const USE_BACKEND_METRIC_INSIGHTS =
-  import.meta.env.VITE_USE_BACKEND_METRIC_INSIGHTS === "true";
+  import.meta.env.VITE_USE_BACKEND_METRIC_INSIGHTS !== "false";
 
 export const METRIC_INSIGHT_CONFIGS: Record<
   AggregateMetricKey,
