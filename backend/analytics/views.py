@@ -2689,6 +2689,85 @@ class CourseCompletionCardView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
+    def _resolve_company(self, request):
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Token "):
+            raw_token = auth_header.split(" ", 1)[1].strip()
+            try:
+                payload = signing.loads(raw_token, salt="thryvv-company-auth")
+                company_id = payload.get("company_id")
+                return Company.objects.filter(id=company_id).first()
+            except Exception:
+                pass
+        return None
+
+    @staticmethod
+    def _parse_date(value: str, name: str):
+        try:
+            return datetime.strptime(value, '%Y-%m-%d').date()
+        except (ValueError, TypeError):
+            raise ValueError(f"{name} must be YYYY-MM-DD")
+
+    def get(self, request):
+        try:
+            company = self._resolve_company(request)
+            if not company:
+                return Response({"error": "Unauthorized"}, status=401)
+
+            start_date = request.GET.get("start_date")
+            end_date = request.GET.get("end_date")
+
+            filters = Q(usercourseenrollment__user__company=company)
+
+            if start_date:
+                start_date = self._parse_date(start_date, "start_date")
+                filters &= Q(usercourseenrollment__enrolled_at__date__gte=start_date)
+
+            if end_date:
+                end_date = self._parse_date(end_date, "end_date")
+                filters &= Q(usercourseenrollment__enrolled_at__date__lte=end_date)
+
+            courses = Course.objects.filter(filters).annotate(
+                total_enrollments=Count('usercourseenrollment', distinct=True),
+                completed_enrollments=Count(
+                    'usercourseenrollment',
+                    filter=Q(usercourseenrollment__status='Completed'),
+                    distinct=True
+                )
+            ).annotate(
+                completion_rate=Cast(
+                    (F('completed_enrollments') * 100.0) /
+                    (F('total_enrollments') + 1e-9),
+                    FloatField()
+                )
+            )
+
+            top_courses = courses.order_by('-completion_rate')[:3]
+
+            least_courses = courses.filter(
+                total_enrollments__gt=0
+            ).order_by('completion_rate')[:3]
+
+            def format_courses(queryset):
+                return [
+                    {
+                        "rank": idx + 1,
+                        "name": course.title,
+                        "completionRate": round(course.completion_rate or 0, 1)
+                    }
+                    for idx, course in enumerate(queryset)
+                ]
+
+            return Response({
+                "topCompleted": format_courses(top_courses),
+                "leastCompleted": format_courses(least_courses),
+            })
+
+        except ValueError as e:
+            return Response({"error": str(e)}, status=400)
+
+        except Exception as e:
+            return Response({"error": "Internal server error"}, status=500)
 
 # =====================================================================
 # Aggregate Insight Views  (distribution + trend per metric)
