@@ -101,6 +101,13 @@ export const METRIC_INSIGHT_CONFIGS: Record<
     color: "#E65889",
     distributionLabel: "Calories",
   },
+  avg_water_intake: {
+    metric: "avg_water_intake",
+    title: "Average Water Intake",
+    unit: "mL",
+    color: "#625fa0",
+    distributionLabel: "Water Intake",
+  },
   tracker_log_rate: {
     metric: "tracker_log_rate",
     title: "Tracker Log Rate",
@@ -111,7 +118,7 @@ export const METRIC_INSIGHT_CONFIGS: Record<
   avg_wellness: {
     metric: "avg_wellness",
     title: "Average Wellness",
-    unit: "/100",
+    unit: "%",
     color: "#E65889",
     distributionLabel: "Wellness",
   },

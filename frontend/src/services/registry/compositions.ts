@@ -300,6 +300,7 @@ export const buildAggregateInsightsComposition = (
               metricKey,
               title: `${config.title} Trend`,
               subtitle: "Trend over the selected interval",
+              unit: config.unit,
             },
           },
         ],

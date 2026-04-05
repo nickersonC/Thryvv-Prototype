@@ -97,8 +97,34 @@ type LineChartCardProps = {
   loading?: boolean;
   alertText?: string | null;
   dataKeyX?: string; // "label" or "month", defaults to "label"
+  unit?: string;
   yAxisFormatter?: (value: number) => string; // e.g., (v) => `${v}%` or just raw numbers
   yAxisDomain?: [number, number] | "auto"; // [min, max] or calculate from data
+};
+
+const toDisplayNumber = (value: number) => {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+};
+
+const formatByUnit = (value: number, unit?: string) => {
+  if (unit === undefined) return `${toDisplayNumber(value)}%`;
+  if (!unit.trim()) return toDisplayNumber(value);
+  if (unit === "%") return `${toDisplayNumber(value)}%`;
+  if (unit === "hrs") return `${toDisplayNumber(value)}h`;
+  if (unit === "/10") return `${toDisplayNumber(value)}/10`;
+  if (unit === "/100") return `${toDisplayNumber(value)}%`;
+  if (unit === "days") return `${toDisplayNumber(value)}d`;
+  if (unit === "kCal") return `${toDisplayNumber(value)} kcal`;
+  return `${toDisplayNumber(value)} ${unit}`;
+};
+
+const niceStep = (rawStep: number) => {
+  if (!Number.isFinite(rawStep) || rawStep <= 0) return 1;
+  const power = Math.floor(Math.log10(rawStep));
+  const base = 10 ** power;
+  const scaled = rawStep / base;
+  const nice = scaled <= 1 ? 1 : scaled <= 2 ? 2 : scaled <= 5 ? 5 : 10;
+  return nice * base;
 };
 
 export default function LineChartCard({
@@ -110,9 +136,13 @@ export default function LineChartCard({
   loading = false,
   alertText = null,
   dataKeyX = "label",
-  yAxisFormatter = (value: number) => `${value}%`,
+  unit,
+  yAxisFormatter,
   yAxisDomain = "auto",
 }: LineChartCardProps) {
+  const effectiveYAxisFormatter =
+    yAxisFormatter ?? ((value: number) => formatByUnit(value, unit));
+
   // Calculate dynamic Y-axis domain if "auto"
   let domain: [number, number] | undefined;
   if (yAxisDomain === "auto" && chartData.length > 0) {
@@ -125,12 +155,33 @@ export default function LineChartCard({
     });
 
     if (allValues.length > 0) {
-      const maxValue = Math.max(...allValues);
-      // Round up to nearest 50 for readability
-      let max = Math.ceil(maxValue / 50) * 50;
-      // Ensure at least some minimum
-      if (max === 0) max = 50;
-      domain = [0, max];
+      let minValue = Math.min(...allValues);
+      let maxValue = Math.max(...allValues);
+
+      if (minValue === maxValue) {
+        const pad = Math.max(Math.abs(maxValue) * 0.1, 1);
+        minValue -= pad;
+        maxValue += pad;
+      } else {
+        const pad = (maxValue - minValue) * 0.12;
+        minValue -= pad;
+        maxValue += pad;
+      }
+
+      if (unit === "%" || unit === "/100") {
+        minValue = Math.max(0, minValue);
+        maxValue = Math.min(100, maxValue);
+      } else if (unit === "/10") {
+        minValue = Math.max(0, minValue);
+        maxValue = Math.min(10, maxValue);
+      } else if (unit === "hrs" || minValue >= 0) {
+        minValue = Math.max(0, minValue);
+      }
+
+      const step = niceStep((maxValue - minValue) / 5);
+      const lower = Math.floor(minValue / step) * step;
+      const upper = Math.ceil(maxValue / step) * step;
+      domain = [lower, upper];
     }
   } else if (yAxisDomain !== "auto") {
     domain = yAxisDomain;
@@ -182,7 +233,7 @@ export default function LineChartCard({
                         : segment.dir === "down"
                           ? "↓"
                           : "→"}{" "}
-                      {segment.change ?? segment.value}
+                      {segment.change ?? effectiveYAxisFormatter(segment.value)}
                     </span>
                   )}
                 </div>
@@ -218,7 +269,7 @@ export default function LineChartCard({
                 />
                 <YAxis
                   domain={domain}
-                  tickFormatter={yAxisFormatter}
+                  tickFormatter={effectiveYAxisFormatter}
                   axisLine={false}
                   tickLine={false}
                   tick={{
@@ -231,7 +282,7 @@ export default function LineChartCard({
                   content={
                     <CustomTooltip
                       series={series}
-                      yAxisFormatter={yAxisFormatter}
+                      yAxisFormatter={effectiveYAxisFormatter}
                     />
                   }
                 />
