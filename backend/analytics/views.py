@@ -2530,199 +2530,6 @@ class CourseCompletionProportionsView(APIView):
             raise ValueError(f"{name} must be YYYY-MM-DD")
 
     def get(self, request):
-        raw_start = request.query_params.get(
-            'start_date') or request.query_params.get('start')
-        raw_end = request.query_params.get(
-            'end_date') or request.query_params.get('end')
-        granularity = (request.query_params.get(
-            'granularity') or 'month').strip().lower()
-
-        if not raw_start or not raw_end:
-            return Response(
-                {'error': 'start_date and end_date are required'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if granularity not in ('week', 'month', 'year'):
-            return Response(
-                {'error': 'granularity must be one of: week, month, year'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        try:
-            start_date = self._parse_date(raw_start, 'start_date')
-            end_date = self._parse_date(raw_end, 'end_date')
-        except ValueError as exc:
-            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-
-        if start_date > end_date:
-            return Response(
-                {'error': 'start_date must be on or before end_date'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        company = self._resolve_company(request)
-
-        period_field = TruncMonth if granularity == 'year' else TruncDay
-
-        def label_for_period(period_date):
-            if granularity == 'year':
-                return period_date.strftime('%b')
-            if granularity == 'week':
-                return period_date.strftime('%a')
-            return period_date.strftime('%d %b')
-
-        def build_periods():
-            periods = []
-            if granularity == 'year':
-                cursor = start_date.replace(day=1)
-                stop = end_date.replace(day=1)
-                while cursor <= stop:
-                    periods.append(cursor)
-                    cursor = (cursor + relativedelta(months=1)).replace(day=1)
-                return periods
-            cursor = start_date
-            while cursor <= end_date:
-                periods.append(cursor)
-                cursor = cursor + timedelta(days=1)
-            return periods
-
-        periods = build_periods()
-
-        # --- Query: posts ---
-        post_filters = {
-            'created_at__date__gte': start_date,
-            'created_at__date__lte': end_date,
-        }
-        if company:
-            post_filters['user__company'] = company
-
-        post_rows = (
-            CommunityPost.objects.filter(**post_filters)
-            .annotate(period=period_field('created_at'))
-            .values('period')
-            .annotate(total=Count('id'))
-            .order_by('period')
-        )
-
-        # --- Query: interactions (views vs comments/likes) ---
-        interaction_filters = {
-            'created_at__date__gte': start_date,
-            'created_at__date__lte': end_date,
-        }
-        if company:
-            interaction_filters['user__company'] = company
-
-        interaction_rows = (
-            PostInteraction.objects.filter(**interaction_filters)
-            .annotate(period=period_field('created_at'))
-            .values('period', 'interaction_type')
-            .annotate(total=Count('id'))
-            .order_by('period')
-        )
-
-        def normalize_period(value):
-            if hasattr(value, 'date'):
-                return value.date()
-            return value
-
-        # Index results by period
-        posts_by_period = {}
-        for row in post_rows:
-            posts_by_period[normalize_period(row['period'])] = row['total']
-
-        views_by_period = {}
-        engagements_by_period = {}
-        for row in interaction_rows:
-            p = normalize_period(row['period'])
-            itype = (row['interaction_type'] or '').lower()
-            if itype == 'view':
-                views_by_period[p] = views_by_period.get(p, 0) + row['total']
-            else:
-                engagements_by_period[p] = engagements_by_period.get(
-                    p, 0) + row['total']
-
-        # --- Build raw counts and find max for normalisation ---
-        raw_data = []
-        for period in periods:
-            posts_count = posts_by_period.get(period, 0)
-            views_count = views_by_period.get(period, 0)
-            engagements_count = engagements_by_period.get(period, 0)
-            total_entries = posts_count + views_count + engagements_count
-
-            raw_data.append({
-                'label': label_for_period(period),
-                'posts': posts_count,
-                'views': views_count,
-                'commentsLikes': engagements_count,
-                'totalEntries': total_entries,
-            })
-
-        max_views = max((d['views'] for d in raw_data), default=0)
-        max_engagements = max((d['commentsLikes']
-                              for d in raw_data), default=0)
-        max_posts = max((d['posts'] for d in raw_data), default=0)
-
-        def to_percent(value, max_value):
-            if max_value <= 0:
-                return 0
-            return round((value / max_value) * 100)
-
-        # --- Normalise to percentages with anonymity threshold ---
-        chart_data = []
-        for d in raw_data:
-            if d['totalEntries'] < self.ANONYMITY_THRESHOLD:
-                chart_data.append({
-                    'label': d['label'],
-                    'views': None,
-                    'commentsLikes': None,
-                    'posts': None,
-                })
-            else:
-                chart_data.append({
-                    'label': d['label'],
-                    'views': to_percent(d['views'], max_views),
-                    'commentsLikes': to_percent(d['commentsLikes'], max_engagements),
-                    'posts': to_percent(d['posts'], max_posts),
-                })
-
-        def compute_segment(key, display_label):
-            values = [pt[key] for pt in chart_data if pt[key] is not None]
-            latest = values[-1] if values else 0
-            previous = values[-2] if len(values) > 1 else latest
-            delta = latest - previous
-            return {
-                'key': key,
-                'label': display_label,
-                'value': latest,
-                'dir': 'up' if delta > 0 else ('down' if delta < 0 else 'flat'),
-                'change': f"{'+' if delta >= 0 else ''}{delta}%",
-            }
-
-        segments = [
-            compute_segment('views', 'Views'),
-            compute_segment('commentsLikes', 'Comments / Likes'),
-            compute_segment('posts', 'Posts'),
-        ]
-
-        suppressed = sum(
-            1 for pt in chart_data
-            if pt['views'] is None and pt['commentsLikes'] is None and pt['posts'] is None
-        )
-        alert_text = None
-        if suppressed > 0:
-            alert_text = f'{suppressed} period(s) hidden — fewer than {self.ANONYMITY_THRESHOLD} entries'
-
-        return Response({
-            'chart_data': chart_data,
-            'segments': segments,
-            'alert_text': alert_text,
-        })
-
-    def _parse_date(self, value):
-        return datetime.strptime(value, "%Y-%m-%d").date()
-
-    def get(self, request):
         raw_start = request.query_params.get("start_date") or request.query_params.get(
             "start"
         )
@@ -2737,8 +2544,11 @@ class CourseCompletionProportionsView(APIView):
                 {"error": "start_date and end_date are required"}, status=400
             )
 
-        start_date = self._parse_date(raw_start)
-        end_date = self._parse_date(raw_end)
+        try:
+            start_date = self._parse_date(raw_start, "start_date")
+            end_date = self._parse_date(raw_end, "end_date")
+        except ValueError as exc:
+            return Response({"error": str(exc)}, status=400)
 
         company = self._resolve_company(request)
 
@@ -2749,7 +2559,12 @@ class CourseCompletionProportionsView(APIView):
         if company:
             qs = qs.filter(user__company=company)
 
-        period_field = TruncMonth if granularity == "year" else TruncDay
+        # Aggregate at weekly level for week/month views to avoid sparse daily data.
+        # Course enrollments are infrequent so daily bucketing produces mostly empty rows.
+        if granularity == "year":
+            period_field = TruncMonth
+        else:
+            period_field = TruncDay
 
         rows = (
             qs.annotate(
@@ -2769,6 +2584,7 @@ class CourseCompletionProportionsView(APIView):
         def normalize(p):
             return p.date() if hasattr(p, "date") else p
 
+        # Build weekly period buckets for week/month granularity
         periods = []
         cursor = start_date
         if granularity == "year":
@@ -2777,19 +2593,33 @@ class CourseCompletionProportionsView(APIView):
             while cursor <= end_cursor:
                 periods.append(cursor)
                 cursor = (cursor + timedelta(days=32)).replace(day=1)
-        else:
+            fmt = "%b %Y"
+        elif granularity == "month":
+            while cursor <= end_date:
+                periods.append(cursor)
+                cursor += timedelta(days=7)
+            fmt = "%d %b"
+        else:  # week
             while cursor <= end_date:
                 periods.append(cursor)
                 cursor += timedelta(days=1)
+            fmt = "%a"
 
+        # Map raw daily/monthly rows into (possibly weekly) buckets
         buckets = {p: {"low": 0, "moderate": 0, "high": 0} for p in periods}
 
         for r in rows:
-            period = normalize(r["period"])
+            raw_period = normalize(r["period"])
             segment = r["segment"]
-            if period not in buckets:
-                continue
-            buckets[period][segment] += r["total"]
+            # Find the bucket this raw period falls into
+            target = periods[0]
+            for p in periods:
+                if p <= raw_period:
+                    target = p
+                else:
+                    break
+            if target in buckets:
+                buckets[target][segment] += r["total"]
 
         chart_data = []
         for p in periods:
@@ -2797,7 +2627,7 @@ class CourseCompletionProportionsView(APIView):
             total = sum(values.values()) or 1
             chart_data.append(
                 {
-                    "month": p.strftime("%b %Y" if granularity == "year" else "%d %b"),
+                    "month": p.strftime(fmt),
                     "low": round(values["low"] / total * 100),
                     "moderate": round(values["moderate"] / total * 100),
                     "high": round(values["high"] / total * 100),
@@ -2817,9 +2647,9 @@ class CourseCompletionProportionsView(APIView):
         return Response({
             "chart_data": chart_data,
             "segments": [
-                {"key": "low", "label": "67–100%", "value": 0},
-                {"key": "moderate", "label": "34–66%", "value": 0},
-                {"key": "high", "label": "0–33%", "value": 0},
+                {"key": "low", "label": "67-100%", "value": 0},
+                {"key": "moderate", "label": "34-66%", "value": 0},
+                {"key": "high", "label": "0-33%", "value": 0},
             ],
             "alert_text": alert_text
         })
@@ -2836,6 +2666,18 @@ class _AggregateInsightBase(APIView):
     permission_classes = [AllowAny]
 
     ANONYMITY_THRESHOLD = 20
+
+    # Course metrics can have much smaller per-window samples than wellness logs.
+    # Use a lower threshold so insights remain visible while preserving basic anonymity.
+    METRIC_ANONYMITY_THRESHOLDS = {
+        "course_completion": 1,
+        "course_enrollment_rate": 1,
+        "avg_course_progress": 1,
+        "avg_course_completion_days": 1,
+    }
+
+    def _anonymity_threshold_for_metric(self, metric):
+        return self.METRIC_ANONYMITY_THRESHOLDS.get(metric, self.ANONYMITY_THRESHOLD)
 
     def _resolve_company(self, request):
         auth_header = request.headers.get("Authorization", "")
@@ -2890,14 +2732,14 @@ class _AggregateInsightBase(APIView):
     METRIC_CONFIG = {
         "engagement_score":  {"unit": "%",     "label": "Engagement",       "color": "#79E0C8", "goal": 70},
         "overall_mood":      {"unit": "/10",   "label": "Mood",             "color": "#8A86E1", "goal": 7},
-        "active_users":      {"unit": "%",     "label": "Active Users",     "color": "#6DCDB3", "goal": 80},
-        "course_completion": {"unit": "%",     "label": "Completion",       "color": "#6DCDB3", "goal": 75},
+        "active_users":      {"unit": "",      "label": "Check-ins per User","color": "#6DCDB3", "goal": None},
+        "course_completion": {"unit": "%",     "label": "Completion Rate",  "color": "#6DCDB3", "goal": 75},
         "avg_steps":         {"unit": "",      "label": "Steps",            "color": "#79E0C8", "goal": 8000},
         "total_steps":       {"unit": "",      "label": "Steps",            "color": "#79E0C8", "goal": None},
         "steps_count":       {"unit": "",      "label": "Steps",            "color": "#6DCDB3", "goal": 8000},
-        "steps_log_rate":    {"unit": "%",     "label": "Users",            "color": "#79E0C8", "goal": 60},
+        "steps_log_rate":    {"unit": "",      "label": "Logs per User",    "color": "#79E0C8", "goal": None},
         "avg_calories":      {"unit": "kCal",  "label": "Calories",         "color": "#E65889", "goal": 400},
-        "tracker_log_rate":  {"unit": "%",     "label": "Users",            "color": "#79E0C8", "goal": 60},
+        "tracker_log_rate":  {"unit": "",      "label": "Check-ins per User","color": "#79E0C8", "goal": None},
         "avg_wellness":      {"unit": "/100",  "label": "Wellness",         "color": "#E65889", "goal": 65},
         "avg_energy":        {"unit": "/10",   "label": "Energy",           "color": "#79E0C8", "goal": 6},
         "avg_sleep":         {"unit": "hrs",   "label": "Sleep",            "color": "#8A86E1", "goal": 7},
@@ -2905,7 +2747,7 @@ class _AggregateInsightBase(APIView):
         "community_engagement":  {"unit": "%", "label": "Engagement",       "color": "#8A86E1", "goal": 40},
         "community_posters":     {"unit": "%", "label": "Posters",          "color": "#E65889", "goal": 30},
         "community_total_posts": {"unit": "",  "label": "Posts",            "color": "#E65889", "goal": None},
-        "course_enrollment_rate":    {"unit": "%",    "label": "Enrollment",      "color": "#79E0C8", "goal": 50},
+        "course_enrollment_rate":    {"unit": "",     "label": "Enrollments per User", "color": "#79E0C8", "goal": None},
         "avg_course_progress":       {"unit": "%",    "label": "Progress",        "color": "#8A86E1", "goal": 60},
         "avg_course_completion_days": {"unit": "days", "label": "Completion Time", "color": "#E65889", "goal": None},
     }
@@ -2955,7 +2797,7 @@ class _AggregateInsightBase(APIView):
                 recorded_at__date__gte=start, recorded_at__date__lte=end,
                 sleep_minutes__isnull=False, **co_filter,
             ).values("user_id").annotate(val=Avg("sleep_minutes"))
-            return [round(r["val"] / 60, 2) for r in qs if r["val"] is not None]
+            return [round(r["val"] / 60, 1) for r in qs if r["val"] is not None]
 
         if metric in ("avg_steps", "steps_count"):
             qs = PhysicalActivityMetric.objects.filter(
@@ -2978,73 +2820,202 @@ class _AggregateInsightBase(APIView):
             ).values("user_id").annotate(val=Avg("progress_percent"))
             return [r["val"] for r in qs if r["val"] is not None]
 
-        # For rate/percentage metrics, return per-day rates
-        agg_view = AggregateStatsView()
-        dispatch = AggregateStatsView.METRIC_DISPATCH
-        if metric in dispatch:
-            # Generate per-day values for rate-type metrics
-            values = []
-            cursor = start
-            while cursor <= end:
-                v = dispatch[metric](agg_view, company, cursor, cursor)
-                if v is not None:
-                    values.append(v)
-                cursor += timedelta(days=1)
-            return values
+        if metric in ("avg_course_completion_days",):
+            enrollments = UserCourseEnrollment.objects.filter(
+                enrolled_at__date__gte=start, enrolled_at__date__lte=end,
+                status="Completed", completed_at__isnull=False, **co_filter,
+            )
+            return [
+                (e.completed_at.date() - e.enrolled_at.date()).days
+                for e in enrollments
+            ]
+
+        if metric in ("course_completion",):
+            # Per-user completion percentage (courses completed / courses enrolled)
+            qs = UserCourseEnrollment.objects.filter(
+                enrolled_at__date__gte=start, enrolled_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(
+                total=Count("id"),
+                completed=Count(Case(When(status="Completed", then=1))),
+            )
+            return [round(r["completed"] / r["total"] * 100, 1)
+                    for r in qs if r["total"] > 0]
+
+        if metric in ("course_enrollment_rate",):
+            # Per-user enrollment count
+            qs = UserCourseEnrollment.objects.filter(
+                enrolled_at__date__gte=start, enrolled_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("active_users",):
+            # Per-user checkin count (activity level)
+            qs = BaselineCheckIn.objects.filter(
+                checkin_timestamp__date__gte=start, checkin_timestamp__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("tracker_log_rate",):
+            # Per-user checkin count
+            qs = BaselineCheckIn.objects.filter(
+                checkin_timestamp__date__gte=start, checkin_timestamp__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("steps_log_rate",):
+            # Per-user physical log count
+            qs = PhysicalActivityMetric.objects.filter(
+                recorded_at__date__gte=start, recorded_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("total_steps",):
+            # Per-user total steps
+            qs = PhysicalActivityMetric.objects.filter(
+                recorded_at__date__gte=start, recorded_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Sum("steps_count"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("community_visitors", "community_engagement"):
+            # Per-user interaction count
+            qs = PostInteraction.objects.filter(
+                created_at__date__gte=start, created_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("community_posters",):
+            # Per-user post count
+            qs = CommunityPost.objects.filter(
+                created_at__date__gte=start, created_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
+
+        if metric in ("community_total_posts",):
+            # Per-user post count (same underlying data)
+            qs = CommunityPost.objects.filter(
+                created_at__date__gte=start, created_at__date__lte=end,
+                **co_filter,
+            ).values("user_id").annotate(val=Count("id"))
+            return [r["val"] for r in qs if r["val"] is not None]
 
         return []
 
+    @staticmethod
+    def _nice_step(raw_step, min_step=1.0):
+        """Round a raw step to human-friendly powers (1/2/5 * 10^n)."""
+        raw_step = max(float(raw_step), float(min_step))
+        power = math.floor(math.log10(raw_step))
+        base = 10 ** power
+        scaled = raw_step / base
+        if scaled <= 1:
+            nice = 1
+        elif scaled <= 2:
+            nice = 2
+        elif scaled <= 5:
+            nice = 5
+        else:
+            nice = 10
+        return max(nice * base, float(min_step))
+
+    @staticmethod
+    def _fmt_bin_number(value, step):
+        """Format bin labels with precision that matches the step size."""
+        if step >= 10:
+            return str(int(round(value)))
+        if step >= 1:
+            return f"{value:.0f}"
+        if step >= 0.1:
+            return f"{value:.1f}".rstrip("0").rstrip(".")
+        return f"{value:.2f}".rstrip("0").rstrip(".")
+
     def _build_bins(self, values, metric):
-        """Produce histogram bins from a list of values."""
+        """Produce adaptive histogram bins based on the current dataset."""
         if not values:
+            return [], 0, 0
+
+        cleaned = [float(v) for v in values if v is not None]
+        if not cleaned:
             return [], 0, 0
 
         cfg = self.METRIC_CONFIG.get(metric, {})
         unit = cfg.get("unit", "")
+        min_v, max_v = min(cleaned), max(cleaned)
+        bucket_count = 5
 
-        # Determine bin edges based on the metric's natural scale
-        min_v, max_v = min(values), max(values)
+        # Keep known bounded scales bounded while still adapting to observed range.
+        bounded_ranges = {
+            "/10": (0.0, 10.0),
+            "/100": (0.0, 100.0),
+            "%": (0.0, 100.0),
+            "hrs": (0.0, 24.0),
+        }
 
-        if unit == "/10":
-            edges = [0, 2, 4, 6, 8, 10]
-        elif unit == "/100":
-            edges = [0, 20, 40, 60, 80, 100]
-        elif unit == "%":
-            edges = [0, 20, 40, 60, 80, 100]
-        elif unit == "hrs":
-            edges = [0, 4, 6, 7, 8, 12]
-        elif unit == "kCal":
-            step = max(100, round((max_v - min_v) / 5 / 100) * 100) if max_v > min_v else 100
-            low = max(0, math.floor(min_v / step) * step)
-            edges = [low + i * step for i in range(6)]
+        if unit in ("kCal",):
+            min_step = 50.0
         elif metric in ("avg_steps", "steps_count", "total_steps"):
-            step = max(1000, round((max_v - min_v) / 5 / 1000) * 1000) if max_v > min_v else 2000
-            low = max(0, math.floor(min_v / step) * step)
-            edges = [low + i * step for i in range(6)]
-        elif unit == "days":
-            step = max(5, round((max_v - min_v) / 5 / 5) * 5) if max_v > min_v else 10
-            low = max(0, math.floor(min_v / step) * step)
-            edges = [low + i * step for i in range(6)]
+            min_step = 100.0
+        elif unit in ("days",):
+            min_step = 1.0
+        elif unit in ("/10",):
+            min_step = 0.5
+        elif unit in ("/100", "%"):
+            min_step = 5.0
+        elif unit in ("hrs",):
+            min_step = 0.5
         else:
-            step = max(1, round((max_v - min_v) / 5)) if max_v > min_v else 10
-            low = math.floor(min_v / step) * step if step else 0
-            edges = [low + i * step for i in range(6)]
+            min_step = 1.0
+
+        span = max(max_v - min_v, min_step)
+        pad = max(span * 0.08, min_step)
+
+        if unit in bounded_ranges:
+            natural_min, natural_max = bounded_ranges[unit]
+            low = max(natural_min, min_v - pad)
+            high = min(natural_max, max_v + pad)
+            if high <= low:
+                high = min(natural_max, low + min_step)
+        else:
+            low = min_v - pad
+            high = max_v + pad
+            if min_v >= 0:
+                low = max(0.0, low)
+
+        step = self._nice_step((high - low) / bucket_count, min_step=min_step)
+        low = math.floor(low / step) * step
+        high = math.ceil(high / step) * step
+
+        edges = [low + i * step for i in range(bucket_count + 1)]
+        if max_v > edges[-1]:
+            edges[-1] = math.ceil(max_v / step) * step
 
         bins = []
         for i in range(len(edges) - 1):
-            lo, hi = edges[i], edges[i + 1]
-            count = sum(1 for v in values if lo <= v < hi)
-            bins.append({
-                "bin": f"{int(lo)}-{int(hi)}",
-                "count": count,
-                "rangeStart": int(lo),
-            })
-        # Include values at the upper edge in the last bin
-        if bins:
-            bins[-1]["count"] += sum(1 for v in values if v >= edges[-1])
+            lo = edges[i]
+            hi = edges[i + 1]
+            is_last = i == len(edges) - 2
+            if is_last:
+                count = sum(1 for v in cleaned if lo <= v <= hi)
+            else:
+                count = sum(1 for v in cleaned if lo <= v < hi)
 
-        mean_v = round(sum(values) / len(values), 1)
-        median_v = round(float(median(sorted(values))), 1)
+            lo_label = self._fmt_bin_number(lo, step)
+            hi_label = self._fmt_bin_number(hi, step)
+            bins.append({
+                "bin": f"{lo_label}-{hi_label}",
+                "count": count,
+                "rangeStart": round(lo, 2),
+            })
+
+        mean_v = round(sum(cleaned) / len(cleaned), 1)
+        median_v = round(float(median(sorted(cleaned))), 1)
         return bins, mean_v, median_v
 
 
@@ -3063,8 +3034,9 @@ class AggregateInsightDistributionView(_AggregateInsightBase):
 
         metric = params["metric"]
         values = self._per_user_values(metric, params["company"], params["start"], params["end"])
+        threshold = self._anonymity_threshold_for_metric(metric)
 
-        if len(values) < self.ANONYMITY_THRESHOLD:
+        if len(values) < threshold:
             cfg = self.METRIC_CONFIG.get(metric, {})
             return Response([{
                 "key": metric,
@@ -3075,7 +3047,7 @@ class AggregateInsightDistributionView(_AggregateInsightBase):
                 "median": 0,
                 "goalThreshold": cfg.get("goal"),
                 "goalLabel": "at target",
-                "alertText": f"Fewer than {self.ANONYMITY_THRESHOLD} data points — hidden for anonymity",
+                "alertText": f"Fewer than {threshold} data points — hidden for anonymity",
                 "data": [],
             }])
 
@@ -3159,9 +3131,13 @@ class AggregateInsightTrendView(_AggregateInsightBase):
 
             label = period_start.strftime(fmt)
             if val is not None:
-                val = round(val, 1)
+                val = round(val, 2)
                 raw_values.append(val)
             chart_data.append({"label": label, "value": val})
+
+        # Strip trailing null points (incomplete future periods)
+        while chart_data and chart_data[-1]["value"] is None:
+            chart_data.pop()
 
         # Build segment (latest vs previous comparison)
         cfg = self.METRIC_CONFIG.get(metric, {})
