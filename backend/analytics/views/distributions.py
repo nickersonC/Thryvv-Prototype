@@ -14,8 +14,8 @@ from datetime import timedelta
 from statistics import median
 
 from dateutil.relativedelta import relativedelta
-from django.db.models import Avg, Case, Cast, Count, F, FloatField, Q, Sum, When
-from django.db.models.functions import TruncDay, TruncMonth
+from django.db.models import Avg, Case, Count, F, FloatField, Q, Sum, When
+from django.db.models.functions import TruncDay, TruncMonth, Cast
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
