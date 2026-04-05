@@ -18,6 +18,7 @@ export const WIDGET_IDS = [
   "avg-steps-stat",
   "steps-log-rate-stat",
   "avg-calories-stat",
+  "avg-water-intake-stat",
   "course-enrollment-rate-stat",
   "avg-course-progress-stat",
   "avg-course-completion-days-stat",

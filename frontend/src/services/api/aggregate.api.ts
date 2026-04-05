@@ -159,3 +159,6 @@ export const fetchAvgCourseCompletionDays = (
     "avg_course_completion_days",
     "Average Completion Time",
   );
+
+export const fetchAvgWaterIntake = (range: TimeInterval): Promise<AggregateData> =>
+  fetchAggregateMetric(range, "avg_water_intake", "Average Water Intake");
