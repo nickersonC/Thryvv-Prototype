@@ -1,11 +1,8 @@
 """
 analytics/views/__init__.py
 
-Public surface of the views package — re-exports every class that
-urls.py (and any other consumer) imports from `analytics.views`.
+Refactor of the old views.py, this should import everything from the seperate files.
 
-Splitting views.py into sub-modules is a pure internal refactor:
-nothing outside this package needs to change its import paths.
 """
 
 from .auth import LoginView
@@ -38,7 +35,7 @@ from .viewsets import (
 __all__ = [
     # Auth
     "LoginView",
-    # Aggregate KPI cards
+    # Aggregate cards
     "AggregateStatsView",
     # Time-series charts
     "BurnoutRiskSummaryView",
@@ -54,7 +51,7 @@ __all__ = [
     "PhysicalDistributionView",
     # AI
     "AIInsightsView",
-    # Model ViewSets (registered with DRF router)
+    # Model ViewSets
     "EmotionViewSet",
     "CompanyViewSet",
     "BaselineCheckInViewSet",

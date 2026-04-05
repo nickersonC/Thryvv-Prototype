@@ -1,8 +1,5 @@
 """
 Shared mixins and utilities used across analytics views.
-
-These were previously duplicated verbatim in almost every view class in views.py.
-Centralising them here means a single change propagates everywhere.
 """
 
 from datetime import datetime
@@ -15,14 +12,6 @@ from analytics.models import Company
 class CompanyResolveMixin:
     """
     Resolves the Company for an incoming request.
-
-    Priority:
-      1. Signed token in the Authorization header (used by the embedded
-         dashboard iframe that cannot carry a session cookie).
-      2. request.user.company (standard DRF token / session auth).
-
-    Returns None when neither applies — callers decide how to handle the
-    anonymous / cross-company case.
     """
 
     def _resolve_company(self, request):
@@ -44,8 +33,7 @@ class CompanyResolveMixin:
 
 class ParseDateMixin:
     """
-    Provides a consistent _parse_date helper used across all chart/stats views.
-    Raises ValueError with a human-readable message on bad input.
+    _parse_date helper..
     """
 
     @staticmethod
