@@ -183,8 +183,8 @@ export const avgWaterIntakeStatWidget = statWidget(
   "Average Water Intake",
   ["avg_water_intake"],
   fetchAvgWaterIntake,
-  { unit: "mL" }
-)
+  { unit: "mL", insightMetricKey: "avg_water_intake" },
+);
 
 export const courseEnrollmentRateStatWidget = statWidget(
   "course-enrollment-rate-stat",
