@@ -1,5 +1,3 @@
-from tracemalloc import start
-
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -30,7 +28,6 @@ from .models import (
     Emotion,
     BurnoutRiskLevel,
     BurnoutAssessment,
-    PostInteraction,
     WaterIntakeLog,
 )
 
@@ -720,6 +717,10 @@ class BurnoutRiskSummaryView(APIView):
                 return Company.objects.filter(id=company_id).first()
             except Exception:
                 pass
+
+        if hasattr(request, "user") and hasattr(request.user, "company"):
+            return request.user.company
+
         return None
 
     @staticmethod
@@ -887,6 +888,10 @@ class ParticipationTrendsView(APIView):
                 return Company.objects.filter(id=company_id).first()
             except Exception:
                 pass
+
+        if hasattr(request, "user") and hasattr(request.user, "company"):
+            return request.user.company
+
         return None
 
     @staticmethod
@@ -2689,6 +2694,10 @@ class _AggregateInsightBase(APIView):
                 return Company.objects.filter(id=company_id).first()
             except Exception:
                 pass
+
+        if hasattr(request, "user") and hasattr(request.user, "company"):
+            return request.user.company
+
         return None
 
     @staticmethod
