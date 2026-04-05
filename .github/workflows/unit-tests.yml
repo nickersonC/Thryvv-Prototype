@@ -69,7 +69,15 @@ jobs:
           pip install -r requirements.txt
 
       - name: Setup testing database
-        run:
+        env:
+          SECRET_KEY: test
+          DB_NAME: test_db
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+          DB_HOST: localhost
+          DB_PORT: 5432
+        run: |
+          python manage.py makemigrations
           python manage.py migrate
 
       - name: Run backend unit tests
