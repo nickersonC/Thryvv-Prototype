@@ -32,3 +32,27 @@ jobs:
 
       - name: Run frontend unit tests
         run: npm run test:run
+  
+  backend-unit-tests:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: backend
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run:
+          pip install -r requirements.txt
+
+      - name: Run backend unit tests
+        run:
+          python manage.py test
