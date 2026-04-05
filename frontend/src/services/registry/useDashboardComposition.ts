@@ -8,6 +8,7 @@ import {
   WidgetInstance,
   WidgetQuerySpec,
 } from "../../types/widget";
+import { TimeInterval } from "../../types/timeInterval";
 import { DashboardSection } from "../../types/dashboardLayout";
 import { useTimeInterval } from "../../context/TimeInterval.context";
 import { getWidget } from "./widgets/registry";
@@ -24,6 +25,7 @@ import { getWidget } from "./widgets/registry";
  */
 type CompiledSpec = {
   instanceKey: string;
+  widget: NormalizedWidgetInstance;
   querySpec: WidgetQuerySpec;
 };
 
@@ -57,8 +59,12 @@ const normalizeWidget = (
 export const useDashboardComposition = (
   composition: DashboardComposition,
   overrides?: Record<string, Record<string, any>>,
+  options?: {
+    timeInterval?: TimeInterval;
+  },
 ): DashboardSection[] => {
-  const { timeInterval } = useTimeInterval();
+  const { timeInterval: contextTimeInterval } = useTimeInterval();
+  const timeInterval = options?.timeInterval ?? contextTimeInterval;
 
   // normalize sections
   const normalizedSections = useMemo<NormalizedSection[]>(() => {
@@ -104,6 +110,7 @@ export const useDashboardComposition = (
         if (querySpec) {
           results.push({
             instanceKey: widget.key,
+            widget,
             querySpec,
           });
         }
@@ -130,8 +137,9 @@ export const useDashboardComposition = (
   // Execute all queries in order
   const queryResults = useQueries({
     queries: compiledSpecs.map((spec) => ({
-      queryKey: [...spec.querySpec.queryKey, timeInterval],
-      queryFn: () => spec.querySpec.queryFn(timeInterval),
+      queryKey: [...spec.querySpec.queryKey, spec.instanceKey, timeInterval],
+      queryFn: () =>
+        spec.querySpec.queryFn(timeInterval, { instance: spec.widget }),
       staleTime: 10 * 60 * 1000,
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,

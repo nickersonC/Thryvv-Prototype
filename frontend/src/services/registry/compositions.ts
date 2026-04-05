@@ -1,4 +1,6 @@
+import { AggregateMetricKey } from "../../types/aggregate";
 import { DashboardComposition } from "../../types/widget";
+import { getMetricInsightConfig } from "../api/metricInsights.api";
 
 /**
  * Overview Dashboard Composition
@@ -269,4 +271,39 @@ export const courseInsightsComposition: DashboardComposition = {
       ],
     },
   ],
+};
+
+export const buildAggregateInsightsComposition = (
+  metricKey: AggregateMetricKey,
+): DashboardComposition => {
+  const config = getMetricInsightConfig(metricKey);
+
+  return {
+    sections: [
+      {
+        key: "insights",
+        className: "charts-grid",
+        widgets: [
+          {
+            widgetId: "metric-insight-distribution",
+            key: `${metricKey}-distribution`,
+            props: {
+              metricKey,
+              title: `${config.title} Distribution`,
+              subtitle: "Frequency distribution for the selected interval",
+            },
+          },
+          {
+            widgetId: "metric-insight-trend",
+            key: `${metricKey}-trend`,
+            props: {
+              metricKey,
+              title: `${config.title} Trend`,
+              subtitle: "Trend over the selected interval",
+            },
+          },
+        ],
+      },
+    ],
+  };
 };
