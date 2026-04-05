@@ -68,6 +68,10 @@ jobs:
         run:
           pip install -r requirements.txt
 
+      - name: Setup testing database
+        run:
+          python manage.py migrate
+
       - name: Run backend unit tests
         env:
           SECRET_KEY: test
