@@ -1,4 +1,5 @@
 import {
+  coursesRankWidget,
   lineChartWidget,
   pieChartWidget,
   rankedLabelWidget,
@@ -8,6 +9,7 @@ import { fetchTrendingKeywordData } from "../../../api/trendingKeyword.api";
 import { fetchParticipationTrendsData } from "../../../api/participationTrends.api";
 import { fetchSentimentTrendsData } from "../../../api/sentimentTrends.api";
 import { fetchCommunityTrendsData, fetchCommunityPostTrendsData } from "../../../api/communityTrends.api";
+import { fetchCourseCompletionPercentageData } from "../../../api/coursecompletion.api";
 
 export const participationLineChartWidget = lineChartWidget(
   "participation-line-chart",
@@ -86,9 +88,9 @@ export const trendingKeywordsWidget = rankedLabelWidget(
   { subtitle: "Top 5 keywords from community posts & comments" },
 );
 
-export const courseRankingsWidget = rankedLabelWidget(
+export const courseRankingsWidget = coursesRankWidget(
   "course-rankings",
   "Course Rankings",
-  ["trendingKeywords"],
-  fetchTrendingKeywordData,
+  ["courseCompletionPercentages"],
+  fetchCourseCompletionPercentageData,
 );

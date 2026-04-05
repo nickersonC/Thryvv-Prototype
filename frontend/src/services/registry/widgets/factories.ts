@@ -101,6 +101,26 @@ export const rankedLabelWidget = (
   },
 });
 
+export const coursesRankWidget = (
+  id: string,
+  title: string,
+  queryKey: readonly unknown[],
+  queryFn: WidgetQueryFn,
+  extraDefaults: Record<string, any> = {},
+): WidgetDefinition => ({
+  id,
+  component: CourseCompletionCard,
+  query: { queryKey, queryFn },
+  mapProps: ({ queryResult }) => ({
+    keywords: queryResult?.data?.topCompleted ?? [], 
+    loading: queryResult?.isLoading ?? false,
+  }),
+  defaultProps: {
+    title,
+    ...extraDefaults,
+  },
+});
+
 export const proportionTrendWidget = (
   id: string,
   title: string,
