@@ -23,6 +23,7 @@ import {
   fetchStepsLogRate,
   fetchTrackerLogRate,
   fetchTotalSteps,
+  fetchAvgWaterIntake,
 } from "../../../api/aggregate.api";
 
 export const engagementStatWidget = statWidget(
@@ -176,6 +177,14 @@ export const avgCaloriesStatWidget = statWidget(
   fetchAvgCalories,
   { unit: " kCal", insightMetricKey: "avg_calories" },
 );
+
+export const avgWaterIntakeStatWidget = statWidget(
+  "avg-water-intake-stat",
+  "Average Water Intake",
+  ["avg_water_intake"],
+  fetchAvgWaterIntake,
+  { unit: "mL" }
+)
 
 export const courseEnrollmentRateStatWidget = statWidget(
   "course-enrollment-rate-stat",

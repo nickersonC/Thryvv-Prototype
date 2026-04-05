@@ -98,6 +98,7 @@ class AggregateStatsView(APIView):
         "total_steps",
         "avg_steps",
         "avg_calories",
+        "avg_water_intake",
         "course_completion",
         "course_enrollment_rate",
         "avg_course_completion_days",
@@ -463,6 +464,28 @@ class AggregateStatsView(APIView):
             avg=Avg("calories_burned")
         )
         return result["avg"]
+    
+    def _avg_water_intake(self, company, start: date, end: date):
+        """
+        Average daily water intake in millilitres from WaterIntakeLog.
+        """
+        filters = {
+            "recorded_at__date__gte": start,
+            "recorded_at__date__lte": end,
+        }
+        if company:
+            filters["user__company"] = company
+        
+        daily_totals = (
+            WaterIntakeLog.objects.filter(**filters)
+            .values("user_id", "recorded_at__date")
+            .annotate(daily_ml=Sum("amount_ml"))
+        )
+
+        values = [row["daily_ml"] for row in daily_totals if row["daily_ml"]]
+        if not values:
+            return None
+        return round(sum(values) / len(values))
 
     # -----------------------------------------------------------------------
     # Course Management
@@ -566,6 +589,7 @@ class AggregateStatsView(APIView):
         "total_steps": _total_steps,
         "avg_steps": _avg_steps,
         "avg_calories": _avg_calories,
+        "avg_water_intake": _avg_water_intake,
         "course_completion": _course_completion,
         "course_enrollment_rate": _course_enrollment_rate,
         "avg_course_completion_days": _course_avg_completion_days,
@@ -2743,19 +2767,19 @@ class _AggregateInsightBase(APIView):
         "overall_mood":      {"unit": "/10",   "label": "Mood",             "color": "#8A86E1", "goal": 7},
         "active_users":      {"unit": "",      "label": "Check-ins per User","color": "#6DCDB3", "goal": None},
         "course_completion": {"unit": "%",     "label": "Completion Rate",  "color": "#6DCDB3", "goal": 75},
-        "avg_steps":         {"unit": "",      "label": "Steps",            "color": "#79E0C8", "goal": 8000},
-        "total_steps":       {"unit": "",      "label": "Steps",            "color": "#79E0C8", "goal": None},
-        "steps_count":       {"unit": "",      "label": "Steps",            "color": "#6DCDB3", "goal": 8000},
+        "avg_steps":         {"unit": "",      "label": "Steps",             "color": "#79E0C8", "goal": 8000},
+        "total_steps":       {"unit": "",      "label": "Steps",             "color": "#79E0C8", "goal": None},
+        "steps_count":       {"unit": "",      "label": "Steps",             "color": "#6DCDB3", "goal": 8000},
         "steps_log_rate":    {"unit": "",      "label": "Logs per User",    "color": "#79E0C8", "goal": None},
         "avg_calories":      {"unit": "kCal",  "label": "Calories",         "color": "#E65889", "goal": 400},
         "tracker_log_rate":  {"unit": "",      "label": "Check-ins per User","color": "#79E0C8", "goal": None},
         "avg_wellness":      {"unit": "/100",  "label": "Wellness",         "color": "#E65889", "goal": 65},
         "avg_energy":        {"unit": "/10",   "label": "Energy",           "color": "#79E0C8", "goal": 6},
-        "avg_sleep":         {"unit": "hrs",   "label": "Sleep",            "color": "#8A86E1", "goal": 7},
+        "avg_sleep":         {"unit": "hrs",   "label": "Sleep",             "color": "#8A86E1", "goal": 7},
         "community_visitors":    {"unit": "%", "label": "Visitors",         "color": "#79E0C8", "goal": 50},
         "community_engagement":  {"unit": "%", "label": "Engagement",       "color": "#8A86E1", "goal": 40},
         "community_posters":     {"unit": "%", "label": "Posters",          "color": "#E65889", "goal": 30},
-        "community_total_posts": {"unit": "",  "label": "Posts",            "color": "#E65889", "goal": None},
+        "community_total_posts": {"unit": "",  "label": "Posts",             "color": "#E65889", "goal": None},
         "course_enrollment_rate":    {"unit": "",     "label": "Enrollments per User", "color": "#79E0C8", "goal": None},
         "avg_course_progress":       {"unit": "%",    "label": "Progress",        "color": "#8A86E1", "goal": 60},
         "avg_course_completion_days": {"unit": "days", "label": "Completion Time", "color": "#E65889", "goal": None},
@@ -2766,11 +2790,6 @@ class _AggregateInsightBase(APIView):
         co_filter = {"user__company": company} if company else {}
 
         if metric in ("engagement_score",):
-            qs = DailyWellnessMetric.objects.filter(
-                date__gte=start, date__lte=end,
-                **({"company": company} if company else {}),
-            ).values("company").annotate(val=Avg("engagement_score"))
-            # Per-user not available on DailyWellnessMetric; use per-day instead
             qs = DailyWellnessMetric.objects.filter(
                 date__gte=start, date__lte=end,
                 **({"company": company} if company else {}),
@@ -3186,3 +3205,69 @@ class AggregateInsightTrendView(_AggregateInsightBase):
             }],
             "alertText": alert_text,
         })
+
+
+class AIInsightsView(APIView):
+    """
+    POST /api/ai-insights/
+    Generate AI-powered wellness insights for the authenticated company.
+
+    All data sent to the LLM is anonymised and aggregate-only.
+    Every metric independently enforces the >=20 entry threshold.
+    """
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def _resolve_company(self, request):
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Token "):
+            raw_token = auth_header.split(" ", 1)[1].strip()
+            try:
+                payload = signing.loads(raw_token, salt="thryvv-company-auth")
+                company_id = payload.get("company_id")
+                return Company.objects.filter(id=company_id).first()
+            except Exception:
+                pass
+        
+        if hasattr(request, "user") and hasattr(request.user, "company"):
+            return request.user.company
+            
+        return None
+
+    def post(self, request):
+        from analytics.services.ai_insights import generate_insights
+
+        company = self._resolve_company(request)
+        if not company:
+            return Response(
+                {"error": "Company context required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        start_date = request.data.get("start_date")
+        end_date = request.data.get("end_date")
+        prompt_type = request.data.get("prompt_type", "overview")
+        user_message = request.data.get("user_message")
+
+        try:
+            start = date.fromisoformat(start_date) if start_date else None
+            end = date.fromisoformat(end_date) if end_date else None
+        except (ValueError, TypeError):
+            return Response(
+                {"error": "Invalid date format. Use YYYY-MM-DD."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            result = generate_insights(
+                company, start, end,
+                prompt_type=prompt_type,
+                user_message=user_message,
+            )
+        except Exception as e:
+            return Response(
+                {"error": f"Insight generation failed: {str(e)}"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        return Response(result)

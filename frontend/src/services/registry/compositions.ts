@@ -84,8 +84,8 @@ export const physicalInsightsComposition: DashboardComposition = {
           key: "physical-average-steps",
         },
         {
-          widgetId: "avg-calories-stat",
-          key: "physical-average-calories",
+          widgetId: "avg-water-intake-stat",
+          key: "physical-average-water-intake",
         },
       ],
     },

@@ -17,6 +17,7 @@ Coverage targets:
         "total_steps",
         "avg_steps",
         "avg_calories",
+        "avg_water_intake",
         "course_completion",
         "course_enrollment_rate",
         "avg_course_completion_days",
@@ -43,6 +44,7 @@ from analytics.models import (
     PhysicalActivityMetric,
     PostInteraction,
     UserCourseEnrollment,
+    WaterIntakeLog,
 )
 from analytics.views import AggregateStatsView
 
@@ -83,6 +85,12 @@ def make_physical(user, recorded_at, steps=5000, calories=300, sleep_minutes=420
         sleep_minutes=sleep_minutes,
     )
 
+def make_water( user, dt, amount_ml):
+    return WaterIntakeLog.objects.create(
+        user=user,
+        recorded_at=timezone.make_aware(timezone.datetime(dt.year, dt.month, dt.day, 9, 0)),
+        amount_ml=amount_ml,
+    )
 
 def make_post(user, created_at):
     topic = ContentTopic.objects.first() or ContentTopic.objects.create(name="General")
@@ -548,6 +556,42 @@ class AvgCaloriesTests(TestCase):
         view = AggregateStatsView()
         result = view._avg_calories(
             self.company, date(2025, 1, 1), date(2025, 1, 31))
+        self.assertIsNone(result)
+
+class AvgWaterIntakeTests(TestCase):
+    def setUp(self):
+        self.company = make_company()
+        self.u1 = make_user(self.company, "w1@x.com")
+        self.u2 = make_user(self.company, "w2@x.com")
+    
+    def test_single_entry_per_user(self):
+        make_water(self.u1, date(2026, 1, 10), 1500)
+        make_water(self.u2, date(2026, 1, 10), 2500)
+        view = AggregateStatsView()
+        result = view._avg_water_intake(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertEqual(result, 2000)
+
+    def test_multiple_entries_same_user_same_day_are_summed(self):
+        make_water(self.u1, date(2026, 1, 10), 500)
+        make_water(self.u1, date(2026, 1, 10), 700)
+        view = AggregateStatsView()
+        result = view._avg_water_intake(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertEqual(result, 1200)
+
+    def test_multiple_days_averaged_across_user_days(self):
+        make_water(self.u1, date(2026, 1, 10), 1000)
+        make_water(self.u1, date(2026, 1, 11), 2000)
+        view = AggregateStatsView()
+        result = view._avg_water_intake(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
+        self.assertEqual(result, 1500)
+
+    def test_no_data_returns_none(self):
+        view = AggregateStatsView()
+        result = view._avg_water_intake(
+            self.company, date(2026, 1, 1), date(2026, 1, 31))
         self.assertIsNone(result)
 
 
