@@ -39,6 +39,7 @@ jobs:
               --name thryvv-canary \
               -p 8001:8000 \
               -e SECRET_KEY=${{ secrets.SECRET_KEY }} \
+              -e ALLOWED_HOSTS=${{ secrets.ALLOWED_HOSTS }} \
               -e DB_NAME=${{ secrets.DB_NAME }} \
               -e DB_USER=${{ secrets.DB_USER }} \
               -e DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
@@ -89,6 +90,7 @@ jobs:
               --name thryvv-production \
               -p 8000:8000 \
               -e SECRET_KEY=${{ secrets.SECRET_KEY }} \
+              -e ALLOWED_HOSTS=${{ secrets.ALLOWED_HOSTS }} \
               -e DB_NAME=${{ secrets.DB_NAME }} \
               -e DB_USER=${{ secrets.DB_USER }} \
               -e DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
