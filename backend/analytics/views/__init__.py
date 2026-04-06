@@ -35,6 +35,8 @@ from .viewsets import (
     BurnoutRiskLevelViewSet,
     BurnoutAssessmentViewSet,
 )
+from django.http import JsonResponse
+
 
 __all__ = [
     # Auth
@@ -68,3 +70,7 @@ __all__ = [
     "BurnoutRiskLevelViewSet",
     "BurnoutAssessmentViewSet",
 ]
+
+
+def health_check(request):
+    return JsonResponse({"status": "ok"}, status=200)

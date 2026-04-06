@@ -41,6 +41,7 @@ from analytics.views import (
     AggregateInsightDistributionView,
     AggregateInsightTrendView,
     AIInsightsView,
+     health_check,
 )
 
 router = DefaultRouter()
@@ -88,4 +89,6 @@ urlpatterns = [
     path('api/course-completion-percentage-data/',
          CourseCompletionCardView.as_view(), name='course-completion-percentage-data'),
     path('api/ai-insights/', AIInsightsView.as_view(), name='ai-insights'),
+     path('api/health/', health_check, name='health-check'),
+
 ]
