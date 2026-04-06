@@ -112,7 +112,8 @@ export const coursesRankWidget = (
   component: CourseCompletionCard,
   query: { queryKey, queryFn },
   mapProps: ({ queryResult }) => ({
-    keywords: queryResult?.data?.topCompleted ?? [], 
+    topCompleted: queryResult?.data?.topCompleted ?? [],
+    leastCompleted: queryResult?.data?.leastCompleted ?? [],
     loading: queryResult?.isLoading ?? false,
   }),
   defaultProps: {
