@@ -112,7 +112,7 @@ Deduct 0.5/ 1 marks for each criteria violated.
 
 	- No sprint2.md but other documents help visualize what was the goal 
 
-  Planning Meetings Total Mark: 7 / 10
+  Planning Meetings Total Mark: 10 / 10
 
 
 ---
@@ -188,4 +188,4 @@ details. Comfortably answers any technical questions asked by TA
 
 ## Total Mark
 
-81 / 94
+84 / 94
