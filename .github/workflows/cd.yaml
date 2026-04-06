@@ -38,12 +38,12 @@ jobs:
             docker run -d \
               --name thryvv-canary \
               -p 8001:8000 \
-              -e SECRET_KEY=${{ secrets.SECRET_KEY }} \
-              -e ALLOWED_HOSTS=${{ secrets.ALLOWED_HOSTS }} \
-              -e DB_NAME=${{ secrets.DB_NAME }} \
-              -e DB_USER=${{ secrets.DB_USER }} \
-              -e DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
-              -e DB_HOST=${{ secrets.DB_HOST }} \
+              -e SECRET_KEY="${{ secrets.SECRET_KEY }}" \
+              -e "ALLOWED_HOSTS=${{ secrets.ALLOWED_HOSTS }}" \
+              -e DB_NAME="${{ secrets.DB_NAME }}" \
+              -e DB_USER="${{ secrets.DB_USER }}" \
+              -e DB_PASSWORD="${{ secrets.DB_PASSWORD }}" \
+              -e DB_HOST="${{ secrets.DB_HOST }}" \
               -e DB_PORT=5432 \
               ${{ secrets.DOCKERHUB_USERNAME }}/thryvv-backend:latest
           '
