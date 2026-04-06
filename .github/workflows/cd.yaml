@@ -1,0 +1,101 @@
+name: CD Pipeline
+
+on:
+  workflow_run:
+    workflows: ["Docker Build and Push"]
+    branches:
+      - main
+    types:
+      - completed
+
+jobs:
+  deploy-canary:
+    name: Deploy Canary & Promote
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion == 'success'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.GCP_SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H ${{ secrets.GCP_VM_IP }} >> ~/.ssh/known_hosts
+
+      # Step 1: Deploy canary container
+      - name: Deploy Canary
+        run: |
+          ssh ${{ secrets.GCP_VM_USER }}@${{ secrets.GCP_VM_IP }} '
+            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/thryvv-backend:latest
+
+            # Stop existing canary if any
+            docker stop thryvv-canary 2>/dev/null || true
+            docker rm thryvv-canary 2>/dev/null || true
+
+            # Run canary on port 8001
+            docker run -d \
+              --name thryvv-canary \
+              -p 8001:8000 \
+              -e SECRET_KEY=${{ secrets.DJANGO_SECRET_KEY }} \
+              -e DB_NAME=${{ secrets.DB_NAME }} \
+              -e DB_USER=${{ secrets.DB_USER }} \
+              -e DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
+              -e DB_HOST=${{ secrets.DB_HOST }} \
+              -e DB_PORT=5432 \
+              ${{ secrets.DOCKERHUB_USERNAME }}/thryvv-backend:latest
+          '
+
+      # Step 2: Canary analysis - wait then hit health endpoint
+      - name: Canary Analysis
+        run: |
+          sleep 15
+          ssh ${{ secrets.GCP_VM_USER }}@${{ secrets.GCP_VM_IP }} '
+            # Check container is still running
+            if ! docker ps | grep thryvv-canary; then
+              echo "Canary container crashed!"
+              docker logs thryvv-canary
+              exit 1
+            fi
+
+            # Hit health endpoint
+            RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8001/api/health/)
+            echo "Health check response: $RESPONSE"
+
+            if [ "$RESPONSE" != "200" ]; then
+              echo "Canary health check failed with status $RESPONSE"
+              docker stop thryvv-canary
+              docker rm thryvv-canary
+              exit 1
+            fi
+
+            echo "Canary is healthy!"
+          '
+
+      # Step 3: Promote canary to production
+      - name: Promote Canary to Production
+        run: |
+          ssh ${{ secrets.GCP_VM_USER }}@${{ secrets.GCP_VM_IP }} '
+            # Stop production container
+            docker stop thryvv-production 2>/dev/null || true
+            docker rm thryvv-production 2>/dev/null || true
+
+            # Promote canary to production on port 8000
+            docker stop thryvv-canary
+            docker rm thryvv-canary
+
+            docker run -d \
+              --name thryvv-production \
+              -p 8000:8000 \
+              -e SECRET_KEY=${{ secrets.DJANGO_SECRET_KEY }} \
+              -e DB_NAME=${{ secrets.DB_NAME }} \
+              -e DB_USER=${{ secrets.DB_USER }} \
+              -e DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
+              -e DB_HOST=${{ secrets.DB_HOST }} \
+              -e DB_PORT=5432 \
+              ${{ secrets.DOCKERHUB_USERNAME }}/thryvv-backend:latest
+
+            echo "Production deployment successful!"
+          '
