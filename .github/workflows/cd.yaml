@@ -97,4 +97,4 @@ jobs:
               ${{ secrets.DOCKERHUB_USERNAME }}/thryvv-backend:latest
 
             echo "Production deployment successful!"
-          '
+          ' 
