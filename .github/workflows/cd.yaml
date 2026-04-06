@@ -38,7 +38,7 @@ jobs:
             docker run -d \
               --name thryvv-canary \
               -p 8001:8000 \
-              -e SECRET_KEY=${{ secrets.DJANGO_SECRET_KEY }} \
+              -e SECRET_KEY=${{ secrets.SECRET_KEY }} \
               -e DB_NAME=${{ secrets.DB_NAME }} \
               -e DB_USER=${{ secrets.DB_USER }} \
               -e DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
@@ -88,7 +88,7 @@ jobs:
             docker run -d \
               --name thryvv-production \
               -p 8000:8000 \
-              -e SECRET_KEY=${{ secrets.DJANGO_SECRET_KEY }} \
+              -e SECRET_KEY=${{ secrets.SECRET_KEY }} \
               -e DB_NAME=${{ secrets.DB_NAME }} \
               -e DB_USER=${{ secrets.DB_USER }} \
               -e DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
