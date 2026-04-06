@@ -5,6 +5,7 @@ import {
   useDashboardComposition,
 } from "../services/registry";
 
+const linterror = "Hello"
 const PhysicalInsights = () => {
   const sections = useDashboardComposition(physicalInsightsComposition);
 
