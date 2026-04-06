@@ -18,6 +18,7 @@ export type AggregateMetricKey =
   | "total_steps"
   | "steps_log_rate"
   | "avg_calories"
+  | "avg_water_intake"
   | "tracker_log_rate"
   | "avg_wellness"
   | "avg_energy"

@@ -1,4 +1,4 @@
-import { statWidget } from "../factories";
+ import { statWidget } from "../factories";
 import {
   fetchActiveUsers,
   fetchAvgCourseCompletionDays,
@@ -23,6 +23,7 @@ import {
   fetchStepsLogRate,
   fetchTrackerLogRate,
   fetchTotalSteps,
+  fetchAvgWaterIntake,
 } from "../../../api/aggregate.api";
 
 export const engagementStatWidget = statWidget(
@@ -30,6 +31,7 @@ export const engagementStatWidget = statWidget(
   "Engagement Rate",
   ["engagementScore"],
   fetchEngagementScore,
+  { insightMetricKey: "engagement_score",icon:'pie', iconBgColour: "#8A86E1" },
 );
 
 export const moodStatWidget = statWidget(
@@ -37,7 +39,7 @@ export const moodStatWidget = statWidget(
   "Overall Mood",
   ["moodScore"],
   fetchMoodScore,
-  { unit: "/10" },
+  { unit: "/10", insightMetricKey: "overall_mood"},
 );
 
 export const activeUsersStatWidget = statWidget(
@@ -45,7 +47,7 @@ export const activeUsersStatWidget = statWidget(
   "Active Users",
   ["activeUsers"],
   fetchActiveUsers,
-  { unit: "%" },
+  { unit: "%", insightMetricKey: "active_users", icon:'pie'},
 );
 
 export const courseCompletionStatWidget = statWidget(
@@ -53,6 +55,7 @@ export const courseCompletionStatWidget = statWidget(
   "Course Completion",
   ["courseCompletionScore"],
   fetchCourseCompletionScore,
+  { insightMetricKey: "course_completion", icon:'book', iconBgColour: "#a78ac9" },
 );
 
 export const trackerLogRateStatWidget = statWidget(
@@ -60,6 +63,7 @@ export const trackerLogRateStatWidget = statWidget(
   "Log Rate",
   ["trackerLogRate"],
   fetchTrackerLogRate,
+  { insightMetricKey: "tracker_log_rate", icon:'book', iconBgColour: "#a78ac9"},
 );
 
 export const totalStepsStatWidget = statWidget(
@@ -67,7 +71,7 @@ export const totalStepsStatWidget = statWidget(
   "Total Steps",
   ["stepsScore"],
   fetchTotalSteps,
-  { unit: "" },
+  { unit: "", insightMetricKey: "total_steps", icon:'pie', iconBgColour: "#E65889" },
 );
 
 export const avgWellnessStatWidget = statWidget(
@@ -75,7 +79,7 @@ export const avgWellnessStatWidget = statWidget(
   "Average Wellness Level",
   ["avgWellness"],
   fetchAvgWellness,
-  { unit: "/100" },
+  { unit: "/100", insightMetricKey: "avg_wellness", icon:'heart', iconBgColour: "#E65889"},
 );
 
 export const avgEnergyStatWidget = statWidget(
@@ -83,7 +87,7 @@ export const avgEnergyStatWidget = statWidget(
   "Average Energy Level",
   ["avgEnergy"],
   fetchAvgEnergy,
-  { unit: "/10" },
+  { unit: "/10", insightMetricKey: "avg_energy", icon:'pie', iconBgColour: "#8A86E1" },
 );
 
 export const avgSleepStatWidget = statWidget(
@@ -91,7 +95,7 @@ export const avgSleepStatWidget = statWidget(
   "Average Sleep Quality",
   ["avgSleep"],
   fetchAvgSleep,
-  { unit: " hrs" },
+  { unit: " hrs", insightMetricKey: "avg_sleep", icon:'pie', iconBgColour: "#79E0C8"},
 );
 
 export const communityVisitorsStatWidget = statWidget(
@@ -99,6 +103,7 @@ export const communityVisitorsStatWidget = statWidget(
   "Visit Rate",
   ["communityVisitors"],
   fetchCommunityVisitors,
+  { insightMetricKey: "community_visitors", icon:'pie', iconBgColour: "#f3a161" },
 );
 
 export const communityEngagementStatWidget = statWidget(
@@ -106,6 +111,7 @@ export const communityEngagementStatWidget = statWidget(
   "Like/Comment Rate",
   ["communityEngagement"],
   fetchCommunityEngagement,
+  { insightMetricKey: "community_engagement" ,icon:'heart', iconBgColour: "#E65889"},
 );
 
 export const communityPostersStatWidget = statWidget(
@@ -113,6 +119,7 @@ export const communityPostersStatWidget = statWidget(
   "Post Rate",
   ["communityPosters"],
   fetchCommunityPosters,
+  { insightMetricKey: "community_posters", icon:'book', iconBgColour: "#a78ac9" },
 );
 
 export const communityTotalPostsStatWidget = statWidget(
@@ -120,7 +127,7 @@ export const communityTotalPostsStatWidget = statWidget(
   "Total Posts",
   ["communityTotalPosts"],
   fetchCommunityTotalPosts,
-  { unit: "" },
+  { unit: "", insightMetricKey: "community_total_posts" },
 );
 
 export const enrollmentRateStatWidget = statWidget(
@@ -136,7 +143,7 @@ export const avgCompletionTimeStatWidget = statWidget(
   "Average Completion Time",
   ["averageCompletionTime"],
   fetchAverageCompletionTime,
-  { unit: " days" },
+  { unit: " days", insightMetricKey: "avg_course_completion_days", icon:'pie', iconBgColour: "#E65889" },
 );
 
 export const bestCourseStatWidget = statWidget(
@@ -152,7 +159,7 @@ export const avgStepsStatWidget = statWidget(
   "Average Steps",
   ["avg_steps"],
   fetchAvgSteps,
-  { unit: "" },
+  { unit: "", insightMetricKey: "avg_steps", icon:'pie', iconBgColour: "#f3a161" },
 );
 
 export const stepsLogRateStatWidget = statWidget(
@@ -160,7 +167,7 @@ export const stepsLogRateStatWidget = statWidget(
   "Steps Log Rate",
   ["steps_log_rate"],
   fetchStepsLogRate,
-  { unit: "" },
+  { unit: "", insightMetricKey: "steps_log_rate" },
 );
 
 export const avgCaloriesStatWidget = statWidget(
@@ -168,7 +175,15 @@ export const avgCaloriesStatWidget = statWidget(
   "Average Calories Burned",
   ["avg_calories"],
   fetchAvgCalories,
-  { unit: " kCal" },
+  { unit: " kCal", insightMetricKey: "avg_calories" },
+);
+
+export const avgWaterIntakeStatWidget = statWidget(
+  "avg-water-intake-stat",
+  "Average Water Intake",
+  ["avg_water_intake"],
+  fetchAvgWaterIntake,
+  { unit: "mL", insightMetricKey: "avg_water_intake" },
 );
 
 export const courseEnrollmentRateStatWidget = statWidget(
@@ -176,7 +191,7 @@ export const courseEnrollmentRateStatWidget = statWidget(
   "Course Enrollment Rate",
   ["course_enrollment_rate"],
   fetchCourseEnrollmentRate,
-  { unit: "%" },
+  { unit: "%", insightMetricKey: "course_enrollment_rate", icon:'pie', iconBgColour: "#f3a161" },
 );
 
 export const avgCourseProgressStatWidget = statWidget(
@@ -184,7 +199,7 @@ export const avgCourseProgressStatWidget = statWidget(
   "Average Course Progress",
   ["avg_course_progress"],
   fetchAvgCourseProgress,
-  { unit: "%" },
+  { unit: "%", insightMetricKey: "avg_course_progress"},
 );
 
 export const avgCourseCompletionDaysStatWidget = statWidget(
@@ -192,7 +207,7 @@ export const avgCourseCompletionDaysStatWidget = statWidget(
   "Average Course Completion Days",
   ["avg_course_completion_days"],
   fetchAvgCourseCompletionDays,
-  { unit: " days" },
+  { unit: " days", insightMetricKey: "avg_course_completion_days" },
 );
 
 export const bpsScoreStatWidget = statWidget(
@@ -200,5 +215,5 @@ export const bpsScoreStatWidget = statWidget(
   "Burnout Prevention Score",
   ["bpsScore"],
   fetchBPSScore,
-  { unit: "/100" },
+  { unit: "/100", insightMetricKey: "engagement_score" },
 );

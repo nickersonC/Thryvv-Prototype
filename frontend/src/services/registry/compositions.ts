@@ -1,4 +1,6 @@
+import { AggregateMetricKey } from "../../types/aggregate";
 import { DashboardComposition } from "../../types/widget";
+import { getMetricInsightConfig } from "../api/metricInsights.api";
 
 /**
  * Overview Dashboard Composition
@@ -82,8 +84,8 @@ export const physicalInsightsComposition: DashboardComposition = {
           key: "physical-average-steps",
         },
         {
-          widgetId: "avg-calories-stat",
-          key: "physical-average-calories",
+          widgetId: "avg-water-intake-stat",
+          key: "physical-average-water-intake",
         },
       ],
     },
@@ -269,4 +271,54 @@ export const courseInsightsComposition: DashboardComposition = {
       ],
     },
   ],
+};
+
+export const buildAggregateInsightsComposition = (
+  metricKey: AggregateMetricKey,
+): DashboardComposition => {
+  const config = getMetricInsightConfig(metricKey);
+  const showDistribution = metricKey !== "avg_water_intake";
+
+  return {
+    sections: [
+      {
+        key: "insights",
+        className: showDistribution ? "charts-grid" : "full-width-grid",
+        widgets: showDistribution
+          ? [
+              {
+                widgetId: "metric-insight-distribution",
+                key: `${metricKey}-distribution`,
+                props: {
+                  metricKey,
+                  title: `${config.title} Distribution`,
+                  subtitle: "Frequency distribution for the selected interval",
+                },
+              },
+              {
+                widgetId: "metric-insight-trend",
+                key: `${metricKey}-trend`,
+                props: {
+                  metricKey,
+                  title: `${config.title} Trend`,
+                  subtitle: "Trend over the selected interval",
+                  unit: config.unit,
+                },
+              },
+            ]
+          : [
+              {
+                widgetId: "metric-insight-trend",
+                key: `${metricKey}-trend`,
+                props: {
+                  metricKey,
+                  title: `${config.title} Trend`,
+                  subtitle: "Trend over the selected interval",
+                  unit: config.unit,
+                },
+              },
+            ],
+      },
+    ],
+  };
 };

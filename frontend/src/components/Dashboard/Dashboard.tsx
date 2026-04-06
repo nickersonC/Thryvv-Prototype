@@ -1,5 +1,6 @@
 import React from "react";
 import TimeSelectorNav from "../TimeSelectorNav/TimeSelectorNav";
+import DashboardSections from "./DashboardSections";
 import { useTimeInterval } from "../../context/TimeInterval.context";
 import { Granularity, TimeInterval } from "../../types/timeInterval";
 import { DashboardSection } from "../../types/dashboardLayout";
@@ -51,15 +52,7 @@ const DashboardSkeleton = ({
       </section>
 
       {/* ── Sections (fully freeform) ────────────────────────────────────────── */}
-      {sections.map(({ key, className, slots, style }) =>
-        slots.length > 0 ? (
-          <div key={key} className={className} style={style}>
-            {slots.map(({ key: slotKey, node }) => (
-              <React.Fragment key={slotKey}>{node}</React.Fragment>
-            ))}
-          </div>
-        ) : null,
-      )}
+      <DashboardSections sections={sections} />
     </div>
   );
 };

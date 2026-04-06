@@ -37,13 +37,22 @@ export default function Header({ onMenuClick }) {
     setSettingsOpen(false);
     navigate('/login', { replace: true });
   };
+
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+      return;
+    }
+    navigate('/');
+  };
+
   return (
     <header className="header">
       <div className="header-left">
         <button className="hamburger-btn" onClick={onMenuClick}>
           <span /><span /><span />
         </button>
-        <button className="back-button">
+        <button className="back-button" onClick={handleBack} aria-label="Go back">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor">
             <path d="M12 4L6 10l6 6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
           </svg>

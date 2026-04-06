@@ -22,4 +22,5 @@ export {
   sentimentInsightsComposition,
   communityInsightsComposition,
   courseInsightsComposition,
+  buildAggregateInsightsComposition,
 } from "./compositions";

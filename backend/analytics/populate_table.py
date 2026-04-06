@@ -49,6 +49,7 @@ from analytics.models import (  # noqa: E402
     SentimentLogEmotion,
     UserCourseEnrollment,
     UserHabit,
+    WaterIntakeLog,
 )
 
 
@@ -315,8 +316,8 @@ def seed_static_entities(users, days):
                     enrolled_at=historical_enrolled_at,
                 )
 
-        # Community posts over time.
-        post_count = random.randint(8, 20)
+        # Community posts over time — enough to exceed 20/month anonymity threshold.
+        post_count = random.randint(18, 35)
         for _ in range(post_count):
             p_day = start_day + timedelta(days=random.randint(0, days - 1))
             topic = random.choice(topics)
@@ -412,11 +413,30 @@ def generate_longitudinal_data(users, days):
                         6: 0.05, 7: 0.1, 8: 0.15, 9: 0.2, 10: 0.25, 11: 0.3, 12: 0.35}
         seasonal_stress = month_factor.get(day.month, 0.1)
 
+        # Periodic low-activity "dip days" using layered sine waves.
+        # Creates recurring troughs where activity drops below the 20-entry
+        # anonymity threshold, showcasing the anonymity enforcement feature.
+        # Two overlapping cycles (23-day and 37-day) produce an irregular
+        # pattern so dips don't feel mechanically periodic.
+        dip_wave = (
+            math.sin(2 * math.pi * offset / 23.0)
+            + 0.6 * math.sin(2 * math.pi * offset / 37.0)
+        )
+        # When both waves align positively (dip_wave > 1.2), slash activity
+        is_dip_day = dip_wave > 1.45
+        # Slightly weaker dips that still drop some metrics below threshold
+        is_mild_dip = not is_dip_day and dip_wave > 1.3
+
         for user, profile in users:
             signals = trend_signals(day, start_day, profile["stress_bias"])
-            activity_probability = 0.72 if not weekend else 0.58
+            activity_probability = 0.88 if not weekend else 0.78
             activity_probability += 0.06 * signals["social"]
-            activity_probability = clamp(activity_probability, 0.42, 0.92)
+            # On dip days, drastically reduce activity so counts fall below 20
+            if is_dip_day:
+                activity_probability *= 0.08
+            elif is_mild_dip:
+                activity_probability *= 0.15
+            activity_probability = clamp(activity_probability, 0.42 if not is_dip_day and not is_mild_dip else 0.02, 0.92)
             if random.random() > activity_probability:
                 continue
 
@@ -504,33 +524,69 @@ def generate_longitudinal_data(users, days):
             )
             activity_count += 1
 
-            sentiment_score = round(
-                clamp(((energy - stress) / 10.0) + random.uniform(-0.15, 0.15), -1.0, 1.0), 2)
-            if sentiment_score > 0.2:
-                category = "Positive"
-            elif sentiment_score < -0.2:
-                category = "Negative"
-            else:
-                category = "Neutral"
+            # Water intake: 2-5 log entries per day (people drink throughout the day).
+            # Higher energy / lower stress → better hydration habits.
+            # Seasonal: people drink more in warmer months (May-Sep).
+            seasonal_hydration = 1.0 + 0.15 * math.sin((2 * math.pi * (day.month - 1)) / 12.0)
+            base_daily_ml = int(clamp(
+                1400 + energy * 60 - stress * 40 + random.gauss(0, 200),
+                600, 3200,
+            ) * seasonal_hydration)
+            num_entries = random.randint(2, 5)
+            remaining_ml = base_daily_ml
+            for entry_idx in range(num_entries):
+                if entry_idx == num_entries - 1:
+                    portion_ml = remaining_ml
+                else:
+                    portion_ml = int(remaining_ml * random.uniform(0.15, 0.45))
+                    remaining_ml -= portion_ml
+                portion_ml = max(50, portion_ml)
+                WaterIntakeLog.objects.create(
+                    user=user,
+                    recorded_at=random_dt_for_day(day, 7 + entry_idx * 3, min(8 + entry_idx * 4, 22)),
+                    amount_ml=portion_ml,
+                    data_source=random.choices(
+                        ["Manual", "Fitbit", "Apple Watch", "Google Fit"],
+                        weights=[0.25, 0.3, 0.3, 0.15], k=1,
+                    )[0],
+                )
 
-            s_log = SentimentLog.objects.create(
-                user=user,
-                logged_at=random_dt_for_day(day, 20, 23),
-                sentiment_category=category,
-                sentiment_score=sentiment_score,
-                trigger_source="daily_checkin",
-                trigger_id=checkin.id,
-                content_snippet=f"Auto-generated from check-in ({energy=}, {stress=}).",
-            )
-            sentiment_count += 1
+            # Mood check-ins: not every active user logs mood every day.
+            # Higher on weekdays, dips on weekends; peaks mid-year when
+            # engagement campaigns run. This gives a distinct curve from
+            # habit checkins (which are always 1-per-active-user-day).
+            mood_base_prob = 0.70 if not weekend else 0.45
+            # Seasonal wave offset from checkins: mood logging peaks ~2 months later
+            mood_seasonal = 0.12 * math.sin((2 * math.pi * (day.month - 5)) / 12.0)
+            mood_probability = clamp(mood_base_prob + mood_seasonal + 0.08 * signals["social"], 0.35, 0.88)
 
-            if has_sentiment_emotions:
-                for emotion in emotion_pool[:2]:
-                    SentimentLogEmotion.objects.create(
-                        sentiment_log=s_log,
-                        emotion=emotion,
-                        confidence_score=round(random.uniform(0.62, 0.97), 2),
-                    )
+            if random.random() < mood_probability:
+                sentiment_score = round(clamp(((energy - stress) / 10.0) + random.uniform(-0.15, 0.15), -1.0, 1.0), 2)
+                if sentiment_score > 0.2:
+                    category = "Positive"
+                elif sentiment_score < -0.2:
+                    category = "Negative"
+                else:
+                    category = "Neutral"
+
+                s_log = SentimentLog.objects.create(
+                    user=user,
+                    logged_at=random_dt_for_day(day, 20, 23),
+                    sentiment_category=category,
+                    sentiment_score=sentiment_score,
+                    trigger_source="daily_checkin",
+                    trigger_id=checkin.id,
+                    content_snippet=f"Auto-generated from check-in ({energy=}, {stress=}).",
+                )
+                sentiment_count += 1
+
+                if has_sentiment_emotions:
+                    for emotion in emotion_pool[:2]:
+                        SentimentLogEmotion.objects.create(
+                            sentiment_log=s_log,
+                            emotion=emotion,
+                            confidence_score=round(random.uniform(0.62, 0.97), 2),
+                        )
 
             # Keep a visible burnout trend in every time slice.
             burnout_probability = 0.035 + 0.04 * max(signals["workload"], 0)
@@ -565,9 +621,13 @@ def generate_longitudinal_data(users, days):
                 burnout_count += 1
 
             # Keep community posting active and trending.
-            post_probability = 0.03 + 0.03 * max(signals["social"], 0)
+            # Higher base probability so posts are a meaningful volume between
+            # checkins and mood logs. Seasonal curve peaks late in the year
+            # (opposite of mood) so the three lines diverge visually.
+            month_post_factor = 1.0 + 0.30 * math.sin((2 * math.pi * (day.month - 9)) / 12.0)
+            post_probability = (0.14 + 0.06 * max(signals["social"], 0)) * month_post_factor
             if weekday in (1, 2, 3):
-                post_probability += 0.02
+                post_probability += 0.03
             if random.random() < post_probability and topics:
                 topic = random.choice(topics)
                 post = CommunityPost.objects.create(
@@ -635,19 +695,38 @@ def generate_longitudinal_data(users, days):
                     message_count=random.randint(6, 35),
                 )
 
-            if has_post_interactions and all_posts and random.random() < 0.22:
-                target_post = random.choice(all_posts)
-                interaction_type = random.choices(
-                    ["Like", "Comment"], weights=[0.72, 0.28], k=1)[0]
-                interaction = PostInteraction.objects.create(
-                    user=user,
-                    post=target_post,
-                    interaction_type=interaction_type,
-                    comment_body="Thanks for sharing this." if interaction_type == "Comment" else None,
-                )
-                PostInteraction.objects.filter(pk=interaction.pk).update(
-                    created_at=random_dt_for_day(day, 10, 22),
-                )
+            if has_post_interactions and all_posts:
+                # Month-to-month variation: interaction volume swings ±40% by month
+                month_interaction_factor = 1.0 + 0.4 * math.sin((2 * math.pi * day.month) / 12.0 + day.year * 0.3)
+
+                # Views: most common interaction (~45% of users/day, varied by month)
+                view_probability = 0.45 * month_interaction_factor
+                if random.random() < view_probability:
+                    target_post = random.choice(all_posts)
+                    pi = PostInteraction.objects.create(
+                        user=user,
+                        post=target_post,
+                        interaction_type="view",
+                        comment_body=None,
+                    )
+                    PostInteraction.objects.filter(pk=pi.pk).update(
+                        created_at=random_dt_for_day(day, 8, 22),
+                    )
+
+                # Likes/Comments: less frequent (~25% of users/day, varied by month)
+                engage_probability = 0.25 * month_interaction_factor
+                if random.random() < engage_probability:
+                    target_post = random.choice(all_posts)
+                    interaction_type = random.choices(["like", "comment"], weights=[0.72, 0.28], k=1)[0]
+                    pi = PostInteraction.objects.create(
+                        user=user,
+                        post=target_post,
+                        interaction_type=interaction_type,
+                        comment_body="Thanks for sharing this." if interaction_type == "comment" else None,
+                    )
+                    PostInteraction.objects.filter(pk=pi.pk).update(
+                        created_at=random_dt_for_day(day, 8, 22),
+                    )
 
     # Seed events across date range after user behavior exists.
     event_titles = [
@@ -701,24 +780,30 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
     cursor = start_day.replace(day=1)
     stop = date.today().replace(day=1)
 
+    all_posts = list(CommunityPost.objects.all())
+    has_post_interactions = PostInteraction._meta.db_table in set(connection.introspection.table_names())
+
     while cursor <= stop:
         month_start = cursor
         month_end = add_one_month(cursor) - timedelta(days=1)
         if month_end > date.today():
             month_end = date.today()
 
+        # Month-to-month variation factor: swings between 0.7x and 1.3x
+        month_variation = 1.0 + 0.3 * math.sin((2 * math.pi * cursor.month) / 12.0 + cursor.year * 0.5)
+
         for company, _profile in companies_with_profiles:
             company_users = users_by_company.get(company.id, [])
             if not company_users:
                 continue
 
-            # Community posts floor.
+            # Community posts floor — need ≥25 per month (above 20 threshold).
             post_count = CommunityPost.objects.filter(
                 user__company=company,
                 created_at__date__gte=month_start,
                 created_at__date__lte=month_end,
             ).count()
-            min_posts = 6
+            min_posts = int(30 * month_variation)
             missing_posts = max(0, min_posts - post_count)
             for _ in range(missing_posts):
                 author = random.choice(company_users)
@@ -738,6 +823,38 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
                     created_at=timezone.make_aware(
                         datetime.combine(post_day, time(12, 0, 0))),
                 )
+                all_posts.append(post)
+
+            # Post interactions floor — ensure views, likes, comments ≥25 each per month.
+            if has_post_interactions and all_posts:
+                month_days = max(1, (month_end - month_start).days + 1)
+
+                for itype, min_count_base in [("view", 40), ("like", 25), ("comment", 15)]:
+                    existing = PostInteraction.objects.filter(
+                        user__company=company,
+                        created_at__date__gte=month_start,
+                        created_at__date__lte=month_end,
+                        interaction_type=itype,
+                    ).count()
+                    min_count = int(min_count_base * month_variation)
+                    missing = max(0, min_count - existing)
+                    for _ in range(missing):
+                        actor = random.choice(company_users)
+                        int_day = month_start + timedelta(days=random.randint(0, month_days - 1))
+                        target_post = random.choice(all_posts)
+                        historical_dt = timezone.make_aware(
+                            datetime.combine(int_day, time(random.randint(8, 21), random.randint(0, 59), 0))
+                        )
+                        # auto_now_add ignores created_at in create(); must update after insert
+                        pi = PostInteraction.objects.create(
+                            user=actor,
+                            post=target_post,
+                            interaction_type=itype,
+                            comment_body="Great insight, thanks!" if itype == "comment" else None,
+                        )
+                        PostInteraction.objects.filter(pk=pi.pk).update(
+                            created_at=historical_dt,
+                        )
 
             # Enrollment + completion floor to avoid 0% slices.
             enrollment_count = UserCourseEnrollment.objects.filter(
@@ -745,7 +862,7 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
                 enrolled_at__date__gte=month_start,
                 enrolled_at__date__lte=month_end,
             ).count()
-            min_enrollments = 5
+            min_enrollments = int(12 * month_variation)
             missing_enrollments = max(0, min_enrollments - enrollment_count)
 
             # Keep at least some completed statuses per month.
@@ -755,7 +872,7 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
                 enrolled_at__date__lte=month_end,
                 status='Completed',
             ).count()
-            min_completed = 2
+            min_completed = 5
 
             for idx in range(missing_enrollments):
                 learner = random.choice(company_users)
@@ -795,13 +912,13 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
                     completed_at=completed_at,
                 )
 
-            # Burnout assessment floor.
+            # Burnout assessment floor — ≥25 per month for anonymity threshold.
             burnout_count = BurnoutAssessment.objects.filter(
                 user__company=company,
                 assessed_at__date__gte=month_start,
                 assessed_at__date__lte=month_end,
             ).count()
-            min_burnout = 5
+            min_burnout = int(25 * month_variation)
             missing_burnout = max(0, min_burnout - burnout_count)
             for _ in range(missing_burnout):
                 subject = random.choice(company_users)
@@ -825,6 +942,78 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
                 )
 
         cursor = add_one_month(cursor)
+
+    # --- Daily floor: guarantee most days exceed anonymity threshold (20) ---
+    # Skip intentional dip days (same sine logic as generate_longitudinal_data)
+    # so the anonymity feature is showcased on those days.
+    print("[5.7/6] Ensuring daily community-data floor (>=25 entries per day, skipping dip days)...", flush=True)
+    DAILY_FLOOR = 25  # comfortably above the 20-entry anonymity threshold
+    all_users = [u for u, _p in users]
+    day_cursor = start_day
+    floor_day_offset = 0
+    while day_cursor <= date.today():
+        # Replicate the dip-day sine logic from generate_longitudinal_data
+        dip_wave = (
+            math.sin(2 * math.pi * floor_day_offset / 23.0)
+            + 0.6 * math.sin(2 * math.pi * floor_day_offset / 37.0)
+        )
+        is_dip_day = dip_wave > 1.3  # skip floor for both strong and mild dips
+        floor_day_offset += 1
+
+        if is_dip_day:
+            day_cursor += timedelta(days=1)
+            continue
+
+        posts_today = CommunityPost.objects.filter(created_at__date=day_cursor).count()
+        views_today = PostInteraction.objects.filter(created_at__date=day_cursor, interaction_type="view").count() if has_post_interactions else 0
+        engage_today = PostInteraction.objects.filter(created_at__date=day_cursor).exclude(interaction_type="view").count() if has_post_interactions else 0
+        total_today = posts_today + views_today + engage_today
+
+        if total_today < DAILY_FLOOR and all_posts:
+            deficit = DAILY_FLOOR - total_today
+            # Distribute deficit: ~50% views, ~30% posts, ~20% likes/comments
+            n_views = max(1, int(deficit * 0.50))
+            n_posts = max(1, int(deficit * 0.30))
+            n_engage = max(1, deficit - n_views - n_posts)
+
+            for _ in range(n_posts):
+                author = random.choice(all_users)
+                topic = random.choice(topics) if topics else None
+                post = CommunityPost.objects.create(
+                    user=author,
+                    topic=topic,
+                    title=f"{(topic.name if topic else 'Wellness')} daily pulse",
+                    body="Quick daily wellness share.",
+                    post_type=random.choice(POST_TYPES),
+                )
+                CommunityPost.objects.filter(pk=post.pk).update(
+                    created_at=random_dt_for_day(day_cursor, 8, 21),
+                )
+                all_posts.append(post)
+
+            if has_post_interactions:
+                for _ in range(n_views):
+                    pi = PostInteraction.objects.create(
+                        user=random.choice(all_users),
+                        post=random.choice(all_posts),
+                        interaction_type="view",
+                    )
+                    PostInteraction.objects.filter(pk=pi.pk).update(
+                        created_at=random_dt_for_day(day_cursor, 8, 22),
+                    )
+                for _ in range(n_engage):
+                    itype = random.choices(["like", "comment"], weights=[0.72, 0.28], k=1)[0]
+                    pi = PostInteraction.objects.create(
+                        user=random.choice(all_users),
+                        post=random.choice(all_posts),
+                        interaction_type=itype,
+                        comment_body="Good read!" if itype == "comment" else None,
+                    )
+                    PostInteraction.objects.filter(pk=pi.pk).update(
+                        created_at=random_dt_for_day(day_cursor, 8, 22),
+                    )
+
+        day_cursor += timedelta(days=1)
 
 
 def build_daily_aggregates(companies_with_profiles, days):
@@ -877,6 +1066,7 @@ def maybe_reset_data(reset):
         BurnoutAssessment,
         AIChatSession,
         Appointment,
+        WaterIntakeLog,
         PhysicalActivityMetric,
         SentimentLog,
         BaselineCheckIn,
