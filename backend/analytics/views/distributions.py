@@ -14,7 +14,7 @@ from datetime import timedelta
 from statistics import median
 
 from dateutil.relativedelta import relativedelta
-from django.db.models import Avg, Case, Count, F, FloatField, Q, Sum, When
+from django.db.models import Avg, Case, Count, F, FloatField, Q, Sum, When, Value, CharField
 from django.db.models.functions import TruncDay, TruncMonth, Cast
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -175,21 +175,22 @@ class CourseCompletionProportionsView(CompanyResolveMixin, ParseDateMixin, APIVi
     ANONYMITY_THRESHOLD = 20
 
     def get(self, request):
-        raw_start = request.query_params.get(
-            "start_date") or request.query_params.get("start")
-        raw_end = request.query_params.get(
-            "end_date") or request.query_params.get("end")
+        raw_start = request.query_params.get("start_date") or request.query_params.get(
+            "start"
+        )
+        raw_end = request.query_params.get("end_date") or request.query_params.get(
+            "end"
+        )
         granularity = (request.query_params.get(
             "granularity") or "month").lower()
 
         if not raw_start or not raw_end:
-            return Response({"error": "start_date and end_date are required"}, status=400)
+            return Response(
+                {"error": "start_date and end_date are required"}, status=400
+            )
 
-        try:
-            start_date = self._parse_date(raw_start, "start_date")
-            end_date = self._parse_date(raw_end, "end_date")
-        except ValueError as exc:
-            return Response({"error": str(exc)}, status=400)
+        start_date = self._parse_date(raw_start)
+        end_date = self._parse_date(raw_end)
 
         company = self._resolve_company(request)
 
@@ -200,13 +201,7 @@ class CourseCompletionProportionsView(CompanyResolveMixin, ParseDateMixin, APIVi
         if company:
             qs = qs.filter(user__company=company)
 
-        # Aggregate at weekly level for week/month views to avoid sparse daily data.
-        # Course enrollments are infrequent so daily bucketing produces mostly empty rows.
-        from django.db.models import CharField, Value
-        if granularity == "year":
-            period_field = TruncMonth
-        else:
-            period_field = TruncDay
+        period_field = TruncMonth if granularity == "year" else TruncDay
 
         rows = (
             qs.annotate(
@@ -226,7 +221,6 @@ class CourseCompletionProportionsView(CompanyResolveMixin, ParseDateMixin, APIVi
         def normalize(p):
             return p.date() if hasattr(p, "date") else p
 
-        # Build weekly period buckets for week/month granularity
         periods = []
         cursor = start_date
         if granularity == "year":
@@ -235,33 +229,19 @@ class CourseCompletionProportionsView(CompanyResolveMixin, ParseDateMixin, APIVi
             while cursor <= end_cursor:
                 periods.append(cursor)
                 cursor = (cursor + timedelta(days=32)).replace(day=1)
-            fmt = "%b %Y"
-        elif granularity == "month":
-            while cursor <= end_date:
-                periods.append(cursor)
-                cursor += timedelta(days=7)
-            fmt = "%d %b"
-        else:  # week
+        else:
             while cursor <= end_date:
                 periods.append(cursor)
                 cursor += timedelta(days=1)
-            fmt = "%a"
 
-        # Map raw daily/monthly rows into (possibly weekly) buckets
         buckets = {p: {"low": 0, "moderate": 0, "high": 0} for p in periods}
 
         for r in rows:
-            raw_period = normalize(r["period"])
+            period = normalize(r["period"])
             segment = r["segment"]
-            # Find the bucket this raw period falls into
-            target = periods[0]
-            for p in periods:
-                if p <= raw_period:
-                    target = p
-                else:
-                    break
-            if target in buckets:
-                buckets[target][segment] += r["total"]
+            if period not in buckets:
+                continue
+            buckets[period][segment] += r["total"]
 
         chart_data = []
         for p in periods:
@@ -269,7 +249,7 @@ class CourseCompletionProportionsView(CompanyResolveMixin, ParseDateMixin, APIVi
             total = sum(values.values()) or 1
             chart_data.append(
                 {
-                    "month": p.strftime(fmt),
+                    "month": p.strftime("%b %Y" if granularity == "year" else "%d %b"),
                     "low": round(values["low"] / total * 100),
                     "moderate": round(values["moderate"] / total * 100),
                     "high": round(values["high"] / total * 100),
@@ -289,11 +269,11 @@ class CourseCompletionProportionsView(CompanyResolveMixin, ParseDateMixin, APIVi
         return Response({
             "chart_data": chart_data,
             "segments": [
-                {"key": "low", "label": "67-100%", "value": 0},
-                {"key": "moderate", "label": "34-66%", "value": 0},
-                {"key": "high", "label": "0-33%", "value": 0},
+                {"key": "low", "label": "67–100%", "value": 0},
+                {"key": "moderate", "label": "34–66%", "value": 0},
+                {"key": "high", "label": "0–33%", "value": 0},
             ],
-            "alert_text": alert_text,
+            "alert_text": alert_text
         })
 
 
@@ -648,6 +628,7 @@ class PhysicalDistributionView(CompanyResolveMixin, ParseDateMixin, APIView):
                     ["0-500", "500-750", "750-1k", "1k-1.25k", "1.25-1.5k",
                         "1.5-1.75k", "1.75-2k", "2k-2.25k", "2.25-2.5k", "2.5k+"],
                     2000, "meet 2L goal",
+                    alert_text="No water intake recorded" if len(water_values) == 0 else ""
                 ),
                 self._build_metric(
                     "calories", "Calories Burned", "kcal", "#ae7244",
