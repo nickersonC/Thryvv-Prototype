@@ -42,6 +42,7 @@ export default defineConfig([
       ...tsPlugin.configs.recommended.rules,
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      '@typescript-eslint/no-explicit-any': 'warn', //The reason we chose to warn instead of error on "any" is because we need the key word any when working with the widgets and factories
     },
   },
 ])

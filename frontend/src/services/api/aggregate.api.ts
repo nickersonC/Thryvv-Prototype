@@ -121,6 +121,5 @@ const mockAggregateMetric = (
 });
 
 export const fetchBestPerformingCourse = async (
-  _range: TimeInterval,
 ): Promise<AggregateData> =>
   mockAggregateMetric("Best Performing Course", 0, 0);
