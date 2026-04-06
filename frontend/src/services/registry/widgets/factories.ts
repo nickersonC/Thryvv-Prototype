@@ -5,6 +5,7 @@ import {
   RankedLabelsCard,
   ProportionTrendCard,
   DistributionCard,
+  CourseCompletionCard,
 } from "../../../components/Cards";
 import { WidgetDefinition } from "../../../types/widget";
 import { TimeInterval } from "../../../types/timeInterval";
@@ -15,11 +16,16 @@ const readAggregateMetric = (query: any) => ({
   loading: query?.isLoading ?? false,
 });
 
+type WidgetQueryFn<TData = any> = (
+  timeInterval: TimeInterval,
+  context: { instance: { props: Record<string, any> } },
+) => Promise<TData>;
+
 export const statWidget = (
   id: string,
   title: string,
   queryKey: readonly unknown[],
-  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  queryFn: WidgetQueryFn,
   extraDefaults: Record<string, any> = {},
 ): WidgetDefinition => ({
   id,
@@ -36,7 +42,7 @@ export const lineChartWidget = (
   id: string,
   title: string,
   queryKey: readonly unknown[],
-  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  queryFn: WidgetQueryFn,
   extraDefaults: Record<string, any> = {},
 ): WidgetDefinition => ({
   id,
@@ -45,6 +51,7 @@ export const lineChartWidget = (
   mapProps: ({ queryResult }) => ({
     chartData: queryResult?.data?.chartData ?? [],
     segments: queryResult?.data?.segments ?? [],
+    series: queryResult?.data?.series ?? extraDefaults?.series ?? [],
     alertText: queryResult?.data?.alertText,
     loading: queryResult?.isLoading ?? false,
   }),
@@ -58,7 +65,7 @@ export const pieChartWidget = (
   id: string,
   title: string,
   queryKey: readonly unknown[],
-  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  queryFn: WidgetQueryFn,
   extraDefaults: Record<string, any> = {},
 ): WidgetDefinition => ({
   id,
@@ -78,7 +85,7 @@ export const rankedLabelWidget = (
   id: string,
   title: string,
   queryKey: readonly unknown[],
-  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  queryFn: WidgetQueryFn,
   extraDefaults: Record<string, any> = {},
 ): WidgetDefinition => ({
   id,
@@ -94,11 +101,32 @@ export const rankedLabelWidget = (
   },
 });
 
+export const coursesRankWidget = (
+  id: string,
+  title: string,
+  queryKey: readonly unknown[],
+  queryFn: WidgetQueryFn,
+  extraDefaults: Record<string, any> = {},
+): WidgetDefinition => ({
+  id,
+  component: CourseCompletionCard,
+  query: { queryKey, queryFn },
+  mapProps: ({ queryResult }) => ({
+    topCompleted: queryResult?.data?.topCompleted ?? [],
+    leastCompleted: queryResult?.data?.leastCompleted ?? [],
+    loading: queryResult?.isLoading ?? false,
+  }),
+  defaultProps: {
+    title,
+    ...extraDefaults,
+  },
+});
+
 export const proportionTrendWidget = (
   id: string,
   title: string,
   queryKey: readonly unknown[],
-  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  queryFn: WidgetQueryFn,
   extraDefaults: Record<string, any> = {},
 ): WidgetDefinition => ({
   id,
@@ -120,7 +148,7 @@ export const histogramWidget = (
   id: string,
   title: string,
   queryKey: readonly unknown[],
-  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  queryFn: WidgetQueryFn,
   extraDefaults: Record<string, any> = {},
 ): WidgetDefinition => ({
   id,
@@ -137,5 +165,27 @@ export const histogramWidget = (
   layout: {
     gridClass: "full-width-grid",
     style: { gridAutoRows: "600px" },
+  },
+});
+
+export const courseCompletionWidget = (
+  id: string,
+  title: string,
+  queryKey: readonly unknown[],
+  queryFn: (timeInterval: TimeInterval) => Promise<any>,
+  extraDefaults: Record<string, any> = {},
+): WidgetDefinition => ({
+  id,
+  component: CourseCompletionCard,
+  query: { queryKey, queryFn },
+  mapProps: ({ queryResult }) => ({
+    topCompleted: queryResult?.data?.topCompleted ?? [],
+    leastCompleted: queryResult?.data?.leastCompleted ?? [],
+    loading: queryResult?.isLoading ?? false,
+  }),
+  defaultProps: {
+    title,
+    subtitle: "Top 3 most & least completed courses",
+    ...extraDefaults,
   },
 });

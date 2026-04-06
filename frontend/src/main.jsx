@@ -7,6 +7,7 @@ import "@mantine/charts/styles.css";
 import "./index.css";
 import App from "./App.jsx";
 import { TimeIntervalProvider } from "./context/TimeInterval.context";
+import { InsightsPopupProvider } from "./context/InsightsPopup.context";
 
 const queryClient = new QueryClient();
 
@@ -14,9 +15,11 @@ ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <TimeIntervalProvider>
-        <MantineProvider>
-          <App />
-        </MantineProvider>
+        <InsightsPopupProvider>
+          <MantineProvider>
+            <App />
+          </MantineProvider>
+        </InsightsPopupProvider>
       </TimeIntervalProvider>
     </QueryClientProvider>
   </React.StrictMode>,

@@ -413,11 +413,30 @@ def generate_longitudinal_data(users, days):
                         6: 0.05, 7: 0.1, 8: 0.15, 9: 0.2, 10: 0.25, 11: 0.3, 12: 0.35}
         seasonal_stress = month_factor.get(day.month, 0.1)
 
+        # Periodic low-activity "dip days" using layered sine waves.
+        # Creates recurring troughs where activity drops below the 20-entry
+        # anonymity threshold, showcasing the anonymity enforcement feature.
+        # Two overlapping cycles (23-day and 37-day) produce an irregular
+        # pattern so dips don't feel mechanically periodic.
+        dip_wave = (
+            math.sin(2 * math.pi * offset / 23.0)
+            + 0.6 * math.sin(2 * math.pi * offset / 37.0)
+        )
+        # When both waves align positively (dip_wave > 1.2), slash activity
+        is_dip_day = dip_wave > 1.45
+        # Slightly weaker dips that still drop some metrics below threshold
+        is_mild_dip = not is_dip_day and dip_wave > 1.3
+
         for user, profile in users:
             signals = trend_signals(day, start_day, profile["stress_bias"])
-            activity_probability = 0.72 if not weekend else 0.58
+            activity_probability = 0.88 if not weekend else 0.78
             activity_probability += 0.06 * signals["social"]
-            activity_probability = clamp(activity_probability, 0.42, 0.92)
+            # On dip days, drastically reduce activity so counts fall below 20
+            if is_dip_day:
+                activity_probability *= 0.08
+            elif is_mild_dip:
+                activity_probability *= 0.15
+            activity_probability = clamp(activity_probability, 0.42 if not is_dip_day and not is_mild_dip else 0.02, 0.92)
             if random.random() > activity_probability:
                 continue
 
@@ -532,32 +551,42 @@ def generate_longitudinal_data(users, days):
                     )[0],
                 )
 
-            sentiment_score = round(clamp(((energy - stress) / 10.0) + random.uniform(-0.15, 0.15), -1.0, 1.0), 2)
-            if sentiment_score > 0.2:
-                category = "Positive"
-            elif sentiment_score < -0.2:
-                category = "Negative"
-            else:
-                category = "Neutral"
+            # Mood check-ins: not every active user logs mood every day.
+            # Higher on weekdays, dips on weekends; peaks mid-year when
+            # engagement campaigns run. This gives a distinct curve from
+            # habit checkins (which are always 1-per-active-user-day).
+            mood_base_prob = 0.70 if not weekend else 0.45
+            # Seasonal wave offset from checkins: mood logging peaks ~2 months later
+            mood_seasonal = 0.12 * math.sin((2 * math.pi * (day.month - 5)) / 12.0)
+            mood_probability = clamp(mood_base_prob + mood_seasonal + 0.08 * signals["social"], 0.35, 0.88)
 
-            s_log = SentimentLog.objects.create(
-                user=user,
-                logged_at=random_dt_for_day(day, 20, 23),
-                sentiment_category=category,
-                sentiment_score=sentiment_score,
-                trigger_source="daily_checkin",
-                trigger_id=checkin.id,
-                content_snippet=f"Auto-generated from check-in ({energy=}, {stress=}).",
-            )
-            sentiment_count += 1
+            if random.random() < mood_probability:
+                sentiment_score = round(clamp(((energy - stress) / 10.0) + random.uniform(-0.15, 0.15), -1.0, 1.0), 2)
+                if sentiment_score > 0.2:
+                    category = "Positive"
+                elif sentiment_score < -0.2:
+                    category = "Negative"
+                else:
+                    category = "Neutral"
 
-            if has_sentiment_emotions:
-                for emotion in emotion_pool[:2]:
-                    SentimentLogEmotion.objects.create(
-                        sentiment_log=s_log,
-                        emotion=emotion,
-                        confidence_score=round(random.uniform(0.62, 0.97), 2),
-                    )
+                s_log = SentimentLog.objects.create(
+                    user=user,
+                    logged_at=random_dt_for_day(day, 20, 23),
+                    sentiment_category=category,
+                    sentiment_score=sentiment_score,
+                    trigger_source="daily_checkin",
+                    trigger_id=checkin.id,
+                    content_snippet=f"Auto-generated from check-in ({energy=}, {stress=}).",
+                )
+                sentiment_count += 1
+
+                if has_sentiment_emotions:
+                    for emotion in emotion_pool[:2]:
+                        SentimentLogEmotion.objects.create(
+                            sentiment_log=s_log,
+                            emotion=emotion,
+                            confidence_score=round(random.uniform(0.62, 0.97), 2),
+                        )
 
             # Keep a visible burnout trend in every time slice.
             burnout_probability = 0.035 + 0.04 * max(signals["workload"], 0)
@@ -592,11 +621,13 @@ def generate_longitudinal_data(users, days):
                 burnout_count += 1
 
             # Keep community posting active and trending.
-            # Month variation: posting peaks mid-year, dips at year boundaries
-            month_post_factor = 1.0 + 0.35 * math.sin((2 * math.pi * (day.month - 3)) / 12.0)
-            post_probability = (0.06 + 0.04 * max(signals["social"], 0)) * month_post_factor
+            # Higher base probability so posts are a meaningful volume between
+            # checkins and mood logs. Seasonal curve peaks late in the year
+            # (opposite of mood) so the three lines diverge visually.
+            month_post_factor = 1.0 + 0.30 * math.sin((2 * math.pi * (day.month - 9)) / 12.0)
+            post_probability = (0.14 + 0.06 * max(signals["social"], 0)) * month_post_factor
             if weekday in (1, 2, 3):
-                post_probability += 0.02
+                post_probability += 0.03
             if random.random() < post_probability and topics:
                 topic = random.choice(topics)
                 post = CommunityPost.objects.create(
@@ -912,14 +943,27 @@ def ensure_monthly_coverage(users, companies_with_profiles, days):
 
         cursor = add_one_month(cursor)
 
-    # --- Daily floor: guarantee every day exceeds anonymity threshold (20) ---
-    # The monthly backfill distributes entries randomly, so some days may still
-    # land below 20.  This pass scans day-by-day and tops up as needed.
-    print("[5.7/6] Ensuring daily community-data floor (≥25 entries per day)...", flush=True)
+    # --- Daily floor: guarantee most days exceed anonymity threshold (20) ---
+    # Skip intentional dip days (same sine logic as generate_longitudinal_data)
+    # so the anonymity feature is showcased on those days.
+    print("[5.7/6] Ensuring daily community-data floor (>=25 entries per day, skipping dip days)...", flush=True)
     DAILY_FLOOR = 25  # comfortably above the 20-entry anonymity threshold
     all_users = [u for u, _p in users]
     day_cursor = start_day
+    floor_day_offset = 0
     while day_cursor <= date.today():
+        # Replicate the dip-day sine logic from generate_longitudinal_data
+        dip_wave = (
+            math.sin(2 * math.pi * floor_day_offset / 23.0)
+            + 0.6 * math.sin(2 * math.pi * floor_day_offset / 37.0)
+        )
+        is_dip_day = dip_wave > 1.3  # skip floor for both strong and mild dips
+        floor_day_offset += 1
+
+        if is_dip_day:
+            day_cursor += timedelta(days=1)
+            continue
+
         posts_today = CommunityPost.objects.filter(created_at__date=day_cursor).count()
         views_today = PostInteraction.objects.filter(created_at__date=day_cursor, interaction_type="view").count() if has_post_interactions else 0
         engage_today = PostInteraction.objects.filter(created_at__date=day_cursor).exclude(interaction_type="view").count() if has_post_interactions else 0
